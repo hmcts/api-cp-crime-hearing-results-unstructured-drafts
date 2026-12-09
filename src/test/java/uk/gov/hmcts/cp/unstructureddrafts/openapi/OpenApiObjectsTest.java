@@ -15,7 +15,7 @@ import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.ResultHearing;
 import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.ResultOffence;
 import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.RulesProblem;
 import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.SubmissionState;
-import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.VersionAccepted;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.VersionCreated;
 import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.VersionDetail;
 
 import java.lang.reflect.Field;
@@ -70,8 +70,8 @@ class OpenApiObjectsTest {
 
     @Test
     void responses_should_have_expected_fields() {
-        assertThat(VersionAccepted.class).hasDeclaredFields("submissionId", "version", "emailStatus");
-        assertThat(Arrays.stream(VersionAccepted.class.getDeclaredFields()).map(Field::getName))
+        assertThat(VersionCreated.class).hasDeclaredFields("submissionId", "version", "emailStatus");
+        assertThat(Arrays.stream(VersionCreated.class.getDeclaredFields()).map(Field::getName))
                 .doesNotContain("copyLink");
         assertThat(HearingSendStatus.class).hasDeclaredFields("hearingId", "hearingDay", "status", "latestVersion",
                 "lastReceivedVersion");
