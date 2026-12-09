@@ -42,7 +42,7 @@ Array and string bounds (`maxItems`, `maxLength`) are generous guards against ma
 1. `submittedBy`, `updatedBy` are user UUIDs; no names stored or returned (Q8).
 2. Errors are problem+json with `errors[]` on 422 (Q16).
 3. Submit body has no `draftVersion`; If-Match only (Q5).
-4. 202 body `{ submissionId, version, emailStatus }` (Q7).
+4. Submit returns 201 Created with `Location` and the body `{ submissionId, version, emailStatus }` (Q7). 201, not 202, because the version is stored and locked before the response; only the email is sent afterwards.
 5. `number` and `title` required on offences, and `title` on applications, in the draft and on submit; missing is 400 (Q11a).
 6. No ITEM_DETAILS_REQUIRED or DEFENDANT_REQUIRED codes; tree rules are 400 (Q11).
 7. Hearing send status is `{ status, latestVersion, lastReceivedVersion }` (Q13), at `/hearings/{hearingId}/{hearingDay}/send-status`.

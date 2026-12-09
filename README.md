@@ -24,7 +24,7 @@ Paths are relative to the service context path (`/unstructured-drafts`).
 | GET | `/hearings/{hearingId}/{hearingDay}/submission` | Load the day's submission state, with the draft version as ETag |
 | PUT | `/hearings/{hearingId}/{hearingDay}/submission/draft` | Save the whole draft (If-Match) |
 | DELETE | `/hearings/{hearingId}/{hearingDay}/submission/draft/changes` | Discard changes made while updating (If-Match) |
-| POST | `/hearings/{hearingId}/{hearingDay}/submission/versions` | Submit the draft as a new version; 202 with Location (If-Match) |
+| POST | `/hearings/{hearingId}/{hearingDay}/submission/versions` | Submit the draft as a new version; 201 with Location (If-Match) |
 | GET | `/hearings/{hearingId}/{hearingDay}/submission/versions` | Submission history, newest first |
 | GET | `/hearings/{hearingId}/{hearingDay}/submission/versions/{version}` | One version as sent, with change labels |
 | GET | `/submissions/{submissionId}` | Resolve an email link to its hearing and sitting day |

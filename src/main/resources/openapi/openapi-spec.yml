@@ -282,7 +282,9 @@ paths:
       summary: Save and submit the draft as a new version
       description: >-
         Validates the whole draft and records it as the day's next version, then answers at
-        once; the email to admin is sent in the background. Every rule failure is returned
+        once with 201 Created: the version is stored as submitted, and can no longer change,
+        before the response is sent. The email to admin is sent in the background, and
+        emailStatus in the body says how it stands. Every rule failure is returned
         together as 422 and nothing is queued. The tree is checked against the court list
         (anything no longer listed is removed) and applications whose linked cases or
         subject defendant are not selected are removed with their offences. Number, title
@@ -309,11 +311,15 @@ paths:
               submit:
                 $ref: '#/components/examples/SubmitVersionRequest'
       responses:
-        '202':
-          description: Accepted; the version is recorded and the email is queued (or not needed)
+        '201':
+          description: >-
+            Created; the version is recorded and locked, and the email is queued (or not
+            needed)
           headers:
             Location:
-              description: The new version, …/submission/versions/{version}
+              description: >-
+                Path of the new version, including the service context path:
+                /unstructured-drafts/hearings/{hearingId}/{hearingDay}/submission/versions/{version}
               schema:
                 type: string
                 format: uri-reference
@@ -1896,14 +1902,14 @@ components:
             applications: []
 
     VersionAcceptedSending:
-      summary: Accepted, email queued
+      summary: Created, email queued
       value:
         submissionId: 5e440000-0000-4000-8000-000000000051
         version: 2
         emailStatus: SENDING
 
     VersionAcceptedNoInbox:
-      summary: Accepted, courthouse has no admin inbox
+      summary: Created, courthouse has no admin inbox
       value:
         submissionId: 5e440000-0000-4000-8000-000000000051
         version: 2

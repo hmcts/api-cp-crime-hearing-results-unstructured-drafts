@@ -24,7 +24,7 @@ Magistrates' legal advisers type free-text results per offence and application f
 | FR-001 | Return the submission state for one hearing sitting day: state, draft tree, submission, latest version, last send outcome, rules; with an ETag of the draft version | Must |
 | FR-002 | Replace the day's draft whole (conditional on If-Match), checking it against the court list | Must |
 | FR-003 | Discard unsaved changes made while updating, returning to the last version sent | Must |
-| FR-004 | Submit the draft as a new numbered version; validate before accepting; return 202 with Location | Must |
+| FR-004 | Submit the draft as a new numbered version; validate before accepting; return 201 with Location | Must |
 | FR-005 | List the day's versions, newest first | Must |
 | FR-006 | Return one version as sent, with change labels, "n of total", previous/next and the latest version's number and time | Must |
 | FR-007 | Resolve a submission ID (from an email link) to its hearing and sitting day | Must |
@@ -93,12 +93,12 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 - AC-011: Given a stale If-Match, when DELETE, then 409 DRAFT_CHANGED.
 
 ### FR-004 — Submit version
-- AC-012: Given a valid draft, when POST `.../submission/versions`, then 202 with `Location: .../submission/versions/{n}`.
+- AC-012: Given a valid draft, when POST `.../submission/versions`, then 201 with `Location: .../submission/versions/{n}`.
 - AC-013: Given no priority, when POST, then 422 with code PRIORITY_REQUIRED, field `priority`; all rule failures are returned together.
 - AC-014: Given URGENT with no time, when POST, then 422 ANNOUNCED_TIME_REQUIRED, field `announcedTime`.
 - AC-015: Given the latest version is within its 5-minute send window, when POST, then 409 SEND_IN_PROGRESS.
 - AC-016: Given nothing changed since the last version admin received, when POST, then 422 NOTHING_TO_SUBMIT.
-- AC-017: Given the courthouse has no admin inbox, when POST, then 202 (outcome later NOT_EMAILED_NO_INBOX), no error.
+- AC-017: Given the courthouse has no admin inbox, when POST, then 201 with emailStatus NOT_EMAILED_NO_INBOX, no error.
 
 ### FR-005 / FR-006 — History
 - AC-018: Given versions 1–3, when GET `.../submission/versions`, then 200 with versions 3, 2, 1 in that order.
@@ -151,7 +151,7 @@ Approved 2026-12-09 (stage 1 gate), with the proposals below accepted.
 4. ETag/If-Match format: proposed strong ETag `"<draftVersion>"`, `"0"` before the first save. Missing If-Match on save/cancel/submit: proposed 428 PRECONDITION_REQUIRED.
 5. Submit body carries `draftVersion` (LLD 3.6) as well as If-Match. Proposed: If-Match is authoritative; drop `draftVersion` from the body.
 6. Pagination on versions list and court-list send status: proposed none (bounded collections).
-7. 202 body for submit: LLD gives only Location. Proposed `{ submissionId, version, emailStatus }`: the inbox is looked up before the 202 (LLD 4.3 step 7), so the user learns of NOT_EMAILED_NO_INBOX at once. On review, `copyLink` was removed from all payloads: the UI builds the link from the hearing ID and submission ID.
+7. Body for the submit response: LLD gives only Location. Proposed `{ submissionId, version, emailStatus }`: the inbox is looked up before the response (LLD 4.3 step 7), so the user learns of NOT_EMAILED_NO_INBOX at once. On review, `copyLink` was removed from all payloads: the UI builds the link from the hearing ID and submission ID.
 10. Change labels: `changeType` (ADDED, AMENDED, REMOVED, UNCHANGED) is only about the free-text entry on an offence or application. "Added case" (a case brought in from another hearing) is a different thing; proposed: shown from `hearings[].origin` = ADDED, so no new field.
 11. Unnamed codes. (a) Missing number/title on submit is a UI defect, so 400 via the submit schema (offence number and title, application title required; wording optional); no ITEM_DETAILS_REQUIRED. (b) Structure rules as schema (400), no DEFENDANT_REQUIRED: hearings[] min 1; each hearing has at least one case or application; each case has at least one selected defendant; a selected defendant has at least one offence; application offences may be empty. Only minItems is enforced by generated code; `contains`, `anyOf` and `if/then` rules must be checked by the service. Offences are not selectable: every offence of a selected defendant is included, empty text means nothing entered. To check on SIT: application-only hearings, applications with no cloned offences, offences with empty wording.
 12. Court-list send status (`/send-status`): proposed only hearings whose latest version for the day is FAILED_TO_SEND or NOT_EMAILED_NO_INBOX, each with its `outcome`; no pagination (one courthouse, one date). PO to word a "not emailed: no admin inbox" flag (CRA-424 AC5 covers only failed).
@@ -161,4 +161,4 @@ Approved 2026-12-09 (stage 1 gate), with the proposals below accepted.
 18. 502 DEPENDENCY_FAILED when hearing, usersgroups or reference data answer with an error, alongside 503 HEARING_UNAVAILABLE for timeouts. Proposed: yes.
 
 ## Review changes (2026-12-09)
-Agreed on review and recorded in LLD v12: owning team `cp-court-hearing`; no reference to the CPR tool in operation, path or schema names (send-status renames); three interfaces (`SubmissionApi`, `VersionsApi`, `SendStatusApi`); `copyLink` removed; `updatedBy` and `submittedBy` kept as separate user IDs; number and title required in drafts and on submit.
+Agreed on review and recorded in LLD v12: owning team `cp-court-hearing`; no reference to the CPR tool in operation, path or schema names (send-status renames); three interfaces (`SubmissionApi`, `VersionsApi`, `SendStatusApi`); `copyLink` removed; `updatedBy` and `submittedBy` kept as separate user IDs; number and title required in drafts and on submit. Later, recorded in LLD v14: submit returns 201 Created with `Location` (not 202), because the version is stored and locked before the response.
