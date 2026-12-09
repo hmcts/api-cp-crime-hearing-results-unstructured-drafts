@@ -1,0 +1,87 @@
+package uk.gov.hmcts.cp.unstructureddrafts.openapi;
+
+import org.junit.jupiter.api.Test;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.api.SendStatusApi;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.api.SubmissionApi;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.api.VersionsApi;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.Draft;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.DraftContent;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.EmailOutcome;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.HearingSendStatus;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.ResultApplication;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.ResultCase;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.ResultDefendant;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.ResultHearing;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.ResultOffence;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.RulesProblem;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.SubmissionState;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.VersionAccepted;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.VersionDetail;
+
+import java.lang.reflect.Field;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class OpenApiObjectsTest {
+
+    @Test
+    void generated_apis_should_have_expected_methods() {
+        assertThat(SubmissionApi.class).hasDeclaredMethods("getSubmission", "saveDraft", "discardDraftChanges",
+                "getSubmissionById");
+        assertThat(VersionsApi.class).hasDeclaredMethods("submitVersion", "getVersions", "getVersion");
+        assertThat(SendStatusApi.class).hasDeclaredMethods("getHearingSendStatus", "getCourtListSendStatus");
+    }
+
+    @Test
+    void submission_state_should_have_expected_fields() {
+        assertThat(SubmissionState.class).hasDeclaredFields("hearingId", "hearingDay", "state", "draft",
+                "submission", "latestVersion", "lastSendOutcome", "rules");
+        assertThat(Draft.class).hasDeclaredFields("draftVersion", "basedOnVersion", "hasUnsubmittedChanges",
+                "updatedBy", "updatedAt", "priority", "announcedTime", "hearings");
+    }
+
+    @Test
+    void draft_tree_should_have_expected_fields() {
+        assertThat(DraftContent.class).hasDeclaredFields("priority", "announcedTime", "hearings");
+        assertThat(ResultHearing.class).hasDeclaredFields("hearingId", "origin", "cases", "applications");
+        assertThat(ResultCase.class).hasDeclaredFields("caseId", "caseUrn", "canUnselect", "defendants");
+        assertThat(ResultDefendant.class).hasDeclaredFields("defendantId", "name", "selected", "canUnselect", "offences");
+        assertThat(ResultOffence.class).hasDeclaredFields("offenceId", "number", "title", "wording", "text",
+                "changeType", "previousText");
+        assertThat(ResultApplication.class).hasDeclaredFields("applicationId", "title", "subjectDefendantId",
+                "linkedCaseIds", "text", "changeType", "previousText", "offences");
+    }
+
+    @Test
+    void users_should_be_referred_to_by_id_only() throws NoSuchFieldException {
+        assertThat(field(Draft.class, "updatedBy")).isEqualTo(UUID.class);
+        assertThat(field(VersionDetail.class, "submittedBy")).isEqualTo(UUID.class);
+    }
+
+    @Test
+    void dates_and_times_should_map_to_java_time() throws NoSuchFieldException {
+        assertThat(field(SubmissionState.class, "hearingDay")).isEqualTo(LocalDate.class);
+        assertThat(field(Draft.class, "updatedAt")).isEqualTo(Instant.class);
+    }
+
+    @Test
+    void responses_should_have_expected_fields() {
+        assertThat(VersionAccepted.class).hasDeclaredFields("submissionId", "version", "emailStatus");
+        assertThat(Arrays.stream(VersionAccepted.class.getDeclaredFields()).map(Field::getName))
+                .doesNotContain("copyLink");
+        assertThat(HearingSendStatus.class).hasDeclaredFields("hearingId", "hearingDay", "status", "latestVersion",
+                "lastReceivedVersion");
+        assertThat(RulesProblem.class).hasDeclaredFields("code", "errors");
+        assertThat(EmailOutcome.values()).extracting(Enum::name)
+                .containsExactly("SENDING", "SENT", "FAILED_TO_SEND", "NOT_EMAILED_NO_INBOX");
+    }
+
+    private static Class<?> field(Class<?> type, String name) throws NoSuchFieldException {
+        Field f = type.getDeclaredField(name);
+        return f.getType();
+    }
+}

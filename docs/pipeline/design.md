@@ -1,0 +1,71 @@
+# Design: Crime Hearing Results Unstructured Drafts API (CRA-451)
+
+## Summary
+A new internal `api-cp-*` spec library (OpenAPI 3.1.0) for the unstructured drafts service. It is the contract between the hearing UI and `service-cp-crime-hearing-results-unstructured-drafts`, and is the source of truth over LLD section 3 (Confluence 401737745). The LLD was brought into line with this spec in version 12; the two are kept in sync.
+
+## Pattern
+New `api-cp-*` spec library (Path A). Rejected: putting the contract in the service repo, which would let the implementation lead the contract.
+
+## API surface
+Nine operations under the context path `/unstructured-drafts`, grouped by what they work on. Each tag gives one generated interface. Each operation carries `x-action` (the action name the ActionHeaderFilter derives from method and path) and `x-permission`.
+
+| Tag | Generated interface | Operations | Permission |
+|---|---|---|---|
+| `submission` | `SubmissionApi` | `getSubmission`, `saveDraft`, `discardDraftChanges`, `getSubmissionById` | Send results to admin (CPR) |
+| `versions` | `VersionsApi` | `submitVersion`, `getVersions`, `getVersion` | Send results to admin (CPR) |
+| `send-status` | `SendStatusApi` | `getHearingSendStatus`, `getCourtListSendStatus` | Any identified user (hearing access applies) |
+
+The permission name is the one held in usersgroups and is quoted as it is; operation, path and schema names do not refer to the CPR tool.
+
+- **One tree** (`ResultHearing` → `ResultCase` → `ResultDefendant` → `ResultOffence`; `ResultHearing` → `ResultApplication` → `ResultOffence`) for the draft, the save and submit body (`DraftContent`) and the version. Server-only fields are `readOnly` and ignored in requests. An application is resulted through its own `text`, and may have no cloned offences.
+- **Users** are referred to by user ID only: `updatedBy` (the last user to save the draft) and `submittedBy` (the user who submitted a version). They are separate because a draft and a version are different records and can be touched by different users.
+- **No links in payloads:** the UI builds the Copy link from the hearing ID and submission ID.
+- **Errors:** RFC 9457 `application/problem+json` with `code` (a documented string). 422 is `RulesProblem` with `code` RULES_FAILED and `errors[]` (code, field, message). 409 is `ConflictProblem` (DRAFT_CHANGED with `updatedBy`/`updatedAt`, or SEND_IN_PROGRESS).
+- **Concurrency:** ETag `"<draftVersion>"` on state responses; If-Match required on save, discard, submit; missing is 428, stale is 409 DRAFT_CHANGED.
+- **No pagination:** versions list (one sitting day) and court-list send status (one court list, problem rows only).
+- **Headers:** `CJSCPPUID` (required, user ID) and `CPPCLIENTCORRELATIONID` (optional) as header parameters. No vendor media types, no OAuth 2 bearer, no `security` block; `servers` is the relative `/`.
+
+## Schema rules and what enforces them
+| Rule | Schema | Generated code enforces? |
+|---|---|---|
+| At least one hearing | `minItems` | Yes |
+| Each case has at least one defendant | `minItems` | Yes |
+| Each case has at least one **selected** defendant | `contains` | No: service must check (400) |
+| Selected defendant has offences; unselected has none | `if/then/else` | No: service must check (400) |
+| Hearing has at least one case or application | `if/then` | No: service must check (400) |
+| Offence number and title, application title present | `required` | Yes |
+| Priority, announced time, text length | none (422 rules) | Service (422) |
+
+Array and string bounds (`maxItems`, `maxLength`) are generous guards against malformed requests, not business limits.
+
+## Decisions recorded in the LLD (v12)
+1. `submittedBy`, `updatedBy` are user UUIDs; no names stored or returned (Q8).
+2. Errors are problem+json with `errors[]` on 422 (Q16).
+3. Submit body has no `draftVersion`; If-Match only (Q5).
+4. 202 body `{ submissionId, version, emailStatus }` (Q7).
+5. `number` and `title` required on offences, and `title` on applications, in the draft and on submit; missing is 400 (Q11a).
+6. No ITEM_DETAILS_REQUIRED or DEFENDANT_REQUIRED codes; tree rules are 400 (Q11).
+7. Hearing send status is `{ status, latestVersion, lastReceivedVersion }` (Q13), at `/hearings/{hearingId}/{hearingDay}/send-status`.
+8. Court-list send status at `/send-status` returns only FAILED_TO_SEND and NOT_EMAILED_NO_INBOX hearings (Q12).
+9. 401, 406, 500, 502 and 503 on every operation; 415 and 428 where a body or If-Match is taken.
+10. `VersionDetail.otherSubmissionDays`, `comparedWithVersion`, `previousPriority`, `previousAnnouncedTime`.
+11. No `copyLink` in any payload; fields with no value are absent (`@JsonInclude(NON_NULL)`).
+
+## Template changes
+- `gradle/openapi.gradle`: packages `uk.gov.hmcts.cp.unstructureddrafts.openapi.{api,model}` and `@JsonInclude(NON_NULL)`.
+- Template `docs/*` and `schema/deleteme.md` removed; README rewritten; CODEOWNERS `@hmcts/cp-court-hearing`.
+
+## Verification
+- `./gradlew clean build` on Temurin 25: generation, compile and `OpenApiObjectsTest` pass.
+- Every example (92 checks) validates against its schema with a JSON Schema 2020-12 validator, all examples used, plus 10 positive and negative checks of the tree rules.
+- Spectral (CI ruleset): 0 errors, 0 warnings. Disallowed-domain check clean.
+- Stage 3 review: see [spec-review.md](./spec-review.md).
+
+## Risks
+1. The rules the generator does not enforce must be hand-checked in the service; if missed, a bad tree reaches business logic. Mitigation: service requirement and test.
+2. SIT checks still open: application-only hearings, applications with no cloned offences, empty offence wording (TC-5).
+3. Enum growth breaks strict generated Java clients; mitigated by the stated tolerance rule (only the UI calls today).
+
+## Next step
+- [x] Stage 3: `openapi-spec-reviewer` on the spec ([spec-review.md](./spec-review.md)).
+- [ ] Create the GitHub repo, push the branch and open the PR (each with approval).

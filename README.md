@@ -1,90 +1,73 @@
-# API HMCTS Marketplace Template Repository
+# api-cp-crime-hearing-results-unstructured-drafts
 
-This is a template repository for HMCTS Marketplace APIs. It defines naming conventions, structure, and validation tooling for OpenAPI specifications.
+OpenAPI contract for the Common Platform unstructured drafts service
+(`service-cp-crime-hearing-results-unstructured-drafts`, CRA-216 "CPR tool replacement – Magistrates").
+Magistrates' legal advisers type free-text results per offence and application for one hearing sitting
+day, save them as a draft, and send them to the courthouse admin inbox as numbered versions.
 
-The repository template and its associated build workflows are designed to support a single API specification per repository.
+This contract is internal: the only caller is the hearing UI. It is not published to the API catalogue
+or exposed through API Management.
 
-> 🔗 API definitions should follow the [HMCTS RESTful API Standards](https://hmcts.github.io/restful-api-standards/).
+The build generates Spring interfaces and models from the specification and publishes them as a jar:
 
-## Naming Convention
+| Generated | Package |
+|---|---|
+| API interfaces | `uk.gov.hmcts.cp.unstructureddrafts.openapi.api` |
+| Models | `uk.gov.hmcts.cp.unstructureddrafts.openapi.model` |
 
-> NOTE: Avoid using terms like `common, core, base, utils, helpers, misc, or shared`.
-> These names often allow for ambiguous ownership and quickly become black holes where cohesion goes to die.
+## Endpoints
 
-Repository names follow a pattern from generic to specific:
+Paths are relative to the service context path (`/unstructured-drafts`).
 
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/hearings/{hearingId}/{hearingDay}/submission` | Load the day's submission state, with the draft version as ETag |
+| PUT | `/hearings/{hearingId}/{hearingDay}/submission/draft` | Save the whole draft (If-Match) |
+| DELETE | `/hearings/{hearingId}/{hearingDay}/submission/draft/changes` | Discard changes made while updating (If-Match) |
+| POST | `/hearings/{hearingId}/{hearingDay}/submission/versions` | Submit the draft as a new version; 202 with Location (If-Match) |
+| GET | `/hearings/{hearingId}/{hearingDay}/submission/versions` | Submission history, newest first |
+| GET | `/hearings/{hearingId}/{hearingDay}/submission/versions/{version}` | One version as sent, with change labels |
+| GET | `/submissions/{submissionId}` | Resolve an email link to its hearing and sitting day |
+| GET | `/hearings/{hearingId}/{hearingDay}/send-status` | Whether results for a hearing were sent to admin, and how the send went |
+| GET | `/send-status?courtCentreId=&date=&roomId=` | Hearings on a court list that failed to send or were not emailed |
+
+Every call needs the `CJSCPPUID` header, which the gateway sets from the user's session. Requests and
+responses are `application/json`; vendor media types are refused. Errors are RFC 9457 problem details
+(`application/problem+json`) with a `code`; a 422 lists every failing business rule in `errors`.
+
+## Build
+
+```bash
+./gradlew build
 ```
-api-{sources-system}-[case-type]-{business-domain}-{name-of-entity}
+
+The specification is `src/main/resources/openapi/openapi-spec.yml`. Requirements and design notes are
+in [`docs/pipeline`](./docs/pipeline).
+
+## Versioning and publishing
+
+SemVer on the published artefact. Pushes to `main` publish a draft artefact; a GitHub release publishes
+the release version from the tag. Changes within a major version are additive; enumerations may gain
+values, and clients must accept values they do not recognise.
+
+## Ownership
+
+Owned by the GitHub team `cp-court-hearing` (Listing / Hearing, Crime Common Platform).
+
+## New team member setup
+
+Once you are added to `cp-court-hearing`, check that you can push:
+
+```bash
+git clone git@github.com:hmcts/api-cp-crime-hearing-results-unstructured-drafts.git
+cd api-cp-crime-hearing-results-unstructured-drafts
+git checkout -b smoke/access-check
+git commit --allow-empty -m "chore: verify push access"
+git push -u origin smoke/access-check
+git push origin --delete smoke/access-check
 ```
-* `sources-system`: 
-Some examples are:
-  * `cp` - Common Platform
-  * `dcs` - Crown Court Digital Case System
-  * `sscs` - Social Security and Child Support
-    
-* `case-type`: optional parameter could be:
 
-  * civil 
-  * crime 
-  * family 
-  * tribunal
-
-HMCTS manages all Civil, Criminal, Family (separate from civil), and Tribunal cases.
-
-* `business-domain`, or also could be known as `product-domain`
-
-The Common Platform (CP) will be:
-  * `caseingestion`
-  * `casematerial`
-  * `caseadmin`
-  * `casehearing`
-  * `schedulingandlisting`
-
-### Reference Data Repositories
-
-Reference data APIs use the following naming format:
-
-```
-api-cp-refdata-{product-domain}-{name-of-entity}
-```
-It could be argued that `product-domain` should be optional for reference data, placing it under global ownership. But global ownership often means no ownership — and no accountability. Therefore, `product-domain` is **required**.
-
-## Supporting Documents
-
-The [`docs`](./docs) directory includes supporting information for the repository:
-
-- [`API-VERSIONING-STRATEGY.md`](./docs/API-VERSIONING-STRATEGY.md) – How we version APIs using media types and SemVer.
-- [`CHAIN_OF_CUSTODY.md`](./docs/CHAIN_OF_CUSTODY.md) – Steps taken to establish a secure software supply chain and audit trail.
-- [`DATA-PRODUCTS.md`](./docs/DATA-PRODUCTS.md) – Description of structured data outputs generated by the API.
-- [`GITHUB-ACTIONS.md`](./docs/GITHUB-ACTIONS.md) – Overview of GitHub Actions workflows, including secrets and variables.
-- [`OPENAPI-FILE-CONVENTIONS.md`](./docs/OPENAPI-FILE-CONVENTIONS.md) – OpenAPI file and content conventions.
-- [`OPENAPI-SPEC-VERSIONING.md`](./docs/OPENAPI-SPEC-VERSIONING.md) – Rules for evolving OpenAPI specs.
-  
-> **Note** the build requires secrets and variables to be available in project settings; see [GitHub Actions: Required Secrets and Variables](./docs/GITHUB-ACTIONS.md)
-
-## Post-Template Manual Steps
-
-### Setup
-
-* Go to settings of the repository -> General -> check "Automatically delete head branches"
-* Import the ruleset `.github/rulesets/main-branch-protection.json`  
-  To import the ruleset, follow GitHub’s instructions here:  
-  👉 [Importing a ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/managing-rulesets-for-a-repository#importing-a-ruleset)
-  
-Once the ruleset has been successfully imported via GitHub Settings, the new repository no longer requires `.github/rulesets/main-branch-protection.json` so it **should be deleted**:
-
-### Clean Up
-
-After using this template to create your repository, the following files are no longer needed and **should be deleted**:
-
-- `./docs/*`
-- `./src/main/resources/openapi/deleteme`
-
-Update the `./README.md` to reflect the context of the new created repository
-
-### Contribute to This Repository
-
-Contributions are welcome! Please see the [CONTRIBUTING.md](.github/CONTRIBUTING.md) file for guidelines.
+If the push is refused, check the team's access to the repository and your team membership.
 
 ## License
 
