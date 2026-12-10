@@ -5,8 +5,8 @@ tasks.named('compileJava') {
 openApiGenerate {
   inputSpec.set("src/main/resources/openapi/openapi-spec.yml")
   outputDir = "${layout.buildDirectory.get().asFile.absolutePath}/generated"
-  apiPackage = "uk.gov.hmcts.cp.openapi.api"
-  modelPackage = "uk.gov.hmcts.cp.openapi.model"
+  apiPackage = "uk.gov.hmcts.cp.unstructureddrafts.openapi.api"
+  modelPackage = "uk.gov.hmcts.cp.unstructureddrafts.openapi.model"
   generatorName = "spring"
   typeMappings = ["OffsetDateTime": "Instant"]
   importMappings = ["java.time.OffsetDateTime": "java.time.Instant"]
@@ -16,6 +16,6 @@ openApiGenerate {
     useTags                             : "true",   // use tag for api name
     generatedConstructorWithRequiredArgs: "false",  // else conflicts with lombok AllArgsConstructor
     openApiNullable                     : "false",  // else generates classes JsonNullable imports
-    additionalModelTypeAnnotations      : "@lombok.Builder;@lombok.AllArgsConstructor;@lombok.NoArgsConstructor",
+    additionalModelTypeAnnotations      : "@lombok.Builder;@lombok.AllArgsConstructor;@lombok.NoArgsConstructor;@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)",
   ]
 }
