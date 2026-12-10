@@ -25,7 +25,7 @@ Outcome column: **Fixed** (changed in the spec), **Accepted** (a deliberate team
 |---|---|---|---|
 | Warning | 56 schema properties | No `description` | Fixed: all properties described |
 | Warning | `discardDraftChanges` (DELETE) | Returns 200 with the state, not 204 | Accepted (decided 2026-12-09): keep 200; the reason is in the operation description |
-| Warning | `info.contact` | No team email | Decision: needs a team mailbox address |
+| Warning | `info.contact` | No team email | Accepted (decided 2026-12-10): `info.contact` is not maintained; the GitHub link is enough |
 | Info | `info.version` | 0.0.0 | Accepted: the artefact version comes from the release tag |
 | Info | path parameters | camelCase, not snake_case | Accepted: matches hearing's paths and platform specs |
 | Info | media types | No vendor media-type versioning | Accepted (Q3) |
@@ -48,7 +48,7 @@ Outcome column: **Fixed** (changed in the spec), **Accepted** (a deliberate team
 | API standards | PASS | PASS | 0 / 2 / 3 |
 | Security | FAIL | FAIL (accepted) | 2 / 1 / 1 |
 
-Score: 31 / 100 before fixes; 54 / 100 after. Everything left is an accepted decision, except the contact email.
+Score: 31 / 100 before fixes; 54 / 100 after. Everything left is an accepted decision.
 
 Compared with the other `api-cp-*` contracts: the internal ones called by a Common Platform UI (bulk resulting, hearing results validator, case document knowledge) declare no security scheme; the internal hearing-results ones use `CJSCPPUID` and `CPPCLIENTCORRELATIONID`; scheme-protected contracts and `X-Correlation-Id` are those published through APIM.
 
