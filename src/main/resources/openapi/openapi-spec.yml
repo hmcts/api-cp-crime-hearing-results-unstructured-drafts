@@ -1140,8 +1140,9 @@ components:
           description: >-
             Time the court announced the result, 24-hour HH:mm. Required when priority is
             URGENT (422 ANNOUNCED_TIME_REQUIRED); checked to be a real time (422
-            ANNOUNCED_TIME_INVALID), not whether it is past or future.
-          maxLength: 20
+            ANNOUNCED_TIME_INVALID), not whether it is past or future. Not checked by the
+            schema, so a save keeps whatever was entered.
+          maxLength: 5
           example: '10:45'
         hearings:
           description: The hearing tree; the session hearing first
@@ -1186,9 +1187,11 @@ components:
         priority:
           $ref: '#/components/schemas/Priority'
         announcedTime:
-          description: Time the court announced the result, 24-hour HH:mm; checked as a business rule (422)
+          description: >-
+            Time the court announced the result, 24-hour HH:mm, as last saved; checked as a
+            business rule on submit (422), so it may not yet be a valid time
           type: string
-          maxLength: 20
+          maxLength: 5
           example: '10:45'
         hearings:
           description: The hearing tree; the session hearing first
@@ -1448,16 +1451,23 @@ components:
         priority:
           $ref: '#/components/schemas/Priority'
         announcedTime:
-          description: Time the court announced the result, as submitted
+          description: Time the court announced the result, as submitted, 24-hour HH:mm
           type: string
-          maxLength: 20
+          minLength: 5
+          maxLength: 5
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
           example: '10:45'
         previousPriority:
           $ref: '#/components/schemas/Priority'
         previousAnnouncedTime:
           type: string
-          maxLength: 20
-          description: Present when the announced time changed against comparedWithVersion
+          minLength: 5
+          maxLength: 5
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          description: >-
+            The announced time in comparedWithVersion, 24-hour HH:mm; present when the
+            announced time changed against comparedWithVersion
+          example: '09:30'
         sentTo:
           type: string
           format: email
