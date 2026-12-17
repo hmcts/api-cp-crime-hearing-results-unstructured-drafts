@@ -17,6 +17,7 @@ import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.RulesProblem;
 import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.SubmissionState;
 import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.VersionCreated;
 import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.VersionDetail;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.VersionSummary;
 
 import java.lang.reflect.Field;
 import java.time.Instant;
@@ -41,12 +42,12 @@ class OpenApiObjectsTest {
         assertThat(SubmissionState.class).hasDeclaredFields("hearingId", "hearingDay", "state", "draft",
                 "submission", "latestVersion", "lastSendOutcome", "rules");
         assertThat(Draft.class).hasDeclaredFields("draftVersion", "basedOnVersion", "hasUnsubmittedChanges",
-                "updatedBy", "updatedAt", "priority", "announcedTime", "hearings");
+                "updatedBy", "updatedAt", "reasonForUse", "reasonForUseText", "priority", "announcedTime", "hearings");
     }
 
     @Test
     void draft_tree_should_have_expected_fields() {
-        assertThat(DraftContent.class).hasDeclaredFields("priority", "announcedTime", "hearings");
+        assertThat(DraftContent.class).hasDeclaredFields("reasonForUse", "priority", "announcedTime", "hearings");
         assertThat(ResultHearing.class).hasDeclaredFields("hearingId", "origin", "cases", "applications");
         assertThat(ResultCase.class).hasDeclaredFields("caseId", "caseUrn", "canUnselect", "defendants");
         assertThat(ResultDefendant.class).hasDeclaredFields("defendantId", "name", "selected", "canUnselect", "offences");
@@ -54,6 +55,16 @@ class OpenApiObjectsTest {
                 "changeType", "previousText");
         assertThat(ResultApplication.class).hasDeclaredFields("applicationId", "title", "subjectDefendantId",
                 "linkedCaseIds", "text", "changeType", "previousText", "offences");
+    }
+
+    @Test
+    void reason_for_use_should_be_a_string_code_with_wording_in_responses_only() throws NoSuchFieldException {
+        assertThat(field(DraftContent.class, "reasonForUse")).isEqualTo(String.class);
+        assertThat(Arrays.stream(DraftContent.class.getDeclaredFields()).map(Field::getName))
+                .doesNotContain("reasonForUseText");
+        assertThat(VersionSummary.class).hasDeclaredFields("reasonForUse", "reasonForUseText");
+        assertThat(VersionDetail.class).hasDeclaredFields("reasonForUse", "reasonForUseText",
+                "previousReasonForUse", "previousReasonForUseText");
     }
 
     @Test

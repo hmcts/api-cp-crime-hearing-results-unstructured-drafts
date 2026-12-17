@@ -34,7 +34,7 @@ The permission name is the one held in usersgroups and is quoted as it is; opera
 | Selected defendant has offences; unselected has none | `if/then/else` | No: service must check (400) |
 | Hearing has at least one case or application | `if/then` | No: service must check (400) |
 | Offence number and title, application title present | `required` | Yes |
-| Priority, announced time, text length | none (422 rules) | Service (422) |
+| Reason for use, priority, announced time, text length | none (422 rules) | Service (422) |
 
 Array and string bounds (`maxItems`, `maxLength`) are generous guards against malformed requests, not business limits.
 
@@ -49,7 +49,8 @@ Array and string bounds (`maxItems`, `maxLength`) are generous guards against ma
 8. Court-list send status at `/send-status` returns only FAILED_TO_SEND and NOT_EMAILED_NO_INBOX hearings (Q12).
 9. 401, 406, 500, 502 and 503 on every operation; 415 and 428 where a body or If-Match is taken.
 10. `VersionDetail.otherSubmissionDays`, `comparedWithVersion`, `previousPriority`, `previousAnnouncedTime`.
-11. No `copyLink` in any payload; fields with no value are absent (`@JsonInclude(NON_NULL)`).
+11. Reason for use (CRA-485): requests carry the code only, as a string, because the list is held in reference data; responses add the wording. `previousReasonForUse` and its text are returned on a version when the reason changed. Codes REASON_REQUIRED (save and submit) and REASON_INVALID.
+12. No `copyLink` in any payload; fields with no value are absent (`@JsonInclude(NON_NULL)`).
 
 ## Template changes
 - `gradle/openapi.gradle`: packages `uk.gov.hmcts.cp.unstructureddrafts.openapi.{api,model}` and `@JsonInclude(NON_NULL)`.

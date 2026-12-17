@@ -61,6 +61,7 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 | offence/application `title`, `wording`, `text`, `previousText` | Case data, may contain PII | Free text; never logged |
 | `updatedBy`, `submittedBy` | Internal identifier | User UUID only. Names are never stored or returned; the UI looks them up if needed |
 | `sentTo` (admin inbox) | Organisational mailbox | The inbox email address (Q9) |
+| `reasonForUse`, `reasonForUseText` and their `previous...` fields | Operational, may indicate a reasonable adjustment for the submitter | OFFICIAL-SENSITIVE; never logged with the user |
 | state, priority, outcome, changeType, times, versions | Operational | |
 
 ## Non-functional requirements
@@ -86,6 +87,8 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 - AC-006: Given another user saved after load, when PUT with a stale If-Match, then 409 with code DRAFT_CHANGED and who/when.
 - AC-007: Given the hearing no longer sits on the day, when PUT, then 422 HEARING_DAY_NOT_FOUND.
 - AC-008: Given version 1 exists for the day, when PUT changes the case/defendant selection, then 422 CASE_SELECTION_LOCKED.
+- AC-026: Given no reason for use, when PUT, then 422 with code REASON_REQUIRED, field `reasonForUse` (CRA-485).
+- AC-027: Given a saved reason for use that has since been retired in reference data, when PUT sends the same reason, then 200; when PUT sends a different reason that is not valid today, then 422 REASON_INVALID.
 - AC-009: Given a body that is not valid JSON or breaks the schema, when PUT, then 400.
 
 ### FR-003 — Cancel changes
@@ -96,6 +99,7 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 - AC-012: Given a valid draft, when POST `.../submission/versions`, then 201 with `Location: .../submission/versions/{n}`.
 - AC-013: Given no priority, when POST, then 422 with code PRIORITY_REQUIRED, field `priority`; all rule failures are returned together.
 - AC-014: Given URGENT with no time, when POST, then 422 ANNOUNCED_TIME_REQUIRED, field `announcedTime`.
+- AC-028: Given no reason for use, when POST, then 422 REASON_REQUIRED; given a reason not valid in reference data today, including one retired since it was saved, then 422 REASON_INVALID.
 - AC-015: Given the latest version is within its 5-minute send window, when POST, then 409 SEND_IN_PROGRESS.
 - AC-016: Given nothing changed since the last version admin received, when POST, then 422 NOTHING_TO_SUBMIT.
 - AC-017: Given the courthouse has no admin inbox, when POST, then 201 with emailStatus NOT_EMAILED_NO_INBOX, no error.
@@ -103,6 +107,7 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 ### FR-005 / FR-006 — History
 - AC-018: Given versions 1–3, when GET `.../submission/versions`, then 200 with versions 3, 2, 1 in that order.
 - AC-019: Given version 2 of 3, when GET `.../submission/versions/2`, then 200 with the stored tree, `totalVersions` 3, previous 1, next 3 and `latestVersion` 3 with its time.
+- AC-029: Given the reason for use changed from version 1 to version 2, when GET `.../submission/versions/2`, then 200 with `reasonForUse`, `reasonForUseText`, `previousReasonForUse` and `previousReasonForUseText`; the list returns the reason of each version.
 - AC-020: Given version 9 does not exist, when GET `.../submission/versions/9`, then 404.
 
 ### FR-007 — Resolve submission
@@ -122,7 +127,7 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 - Contract-first: `service-cp-*` work must not start until this artefact is published.
 - No internal HMCTS domains in the spec (CI rejects cjscp.org.uk, service.gov.uk, justice.gov.uk, hmcts.net, ejudiciary.net).
 - Plain `application/json`; no vendor media-type versioning header and no OAuth 2 bearer (team decision). Versioning is SemVer on the published artefact only.
-- Business-rule failures are 422 and must not be enforced in the schema (no `required` priority, no `maxLength` on text), otherwise they would surface as 400 (LLD 3.5).
+- Business-rule failures are 422 and must not be enforced in the schema (no `required` priority or reason for use, no `maxLength` on text), otherwise they would surface as 400 (LLD 3.5).
 - Internal only: not registered in the AMP catalogue, not exposed through APIM.
 
 ## Out of scope
