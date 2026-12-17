@@ -61,7 +61,7 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 | offence/application `title`, `wording`, `text`, `previousText` | Case data, may contain PII | Free text; never logged |
 | `updatedBy`, `submittedBy` | Internal identifier | User UUID only. Names are never stored or returned; the UI looks them up if needed |
 | `sentTo` (admin inbox) | Organisational mailbox | The inbox email address (Q9) |
-| `reasonForUse`, `reasonForUseText` and their `previous...` fields | Operational, may indicate a reasonable adjustment for the submitter | OFFICIAL-SENSITIVE; never logged with the user |
+| `reasonForUse`, `reasonForUseText` and their `previous...` fields | Operational | Code and wording from reference data |
 | state, priority, outcome, changeType, times, versions | Operational | |
 
 ## Non-functional requirements

@@ -47,9 +47,7 @@ info:
     and defendant name is defendant identity (both OFFICIAL). Offence and application title
     and wording are case data (OFFICIAL). Result text (text, previousText) is
     OFFICIAL-SENSITIVE: it is free text typed in court and may contain special category
-    data, such as health information given in sentencing. The reason for use is
-    OFFICIAL-SENSITIVE because it can indicate a reasonable adjustment for the submitter.
-    Users are referred to by user ID
+    data, such as health information given in sentencing. Users are referred to by user ID
     only; no user name or email address is returned. sentTo is the courthouse admin inbox,
     an organisational mailbox.
   version: 0.0.0
@@ -884,9 +882,7 @@ components:
         Code of the reason for using the form instead of entering the results (CRA-485), for
         example COMPLEXITY. The reasons are held in reference data, so this is a string, not
         an enumeration, and reasons may be added or retired without a change to this
-        contract. The UI reads the list from reference data, not from this API. The code may
-        be REASONABLE_ADJUSTMENT, which can indicate health information about the submitter
-        (OFFICIAL-SENSITIVE).
+        contract. The UI reads the list from reference data, not from this API.
       maxLength: 50
       example: COMPLEXITY
 
@@ -894,7 +890,7 @@ components:
       type: string
       description: >-
         Wording of the reason for use. The service takes it from reference data. A version
-        keeps the wording it was submitted with. OFFICIAL-SENSITIVE, as ReasonForUse.
+        keeps the wording it was submitted with.
       maxLength: 200
       example: Complexity
 
