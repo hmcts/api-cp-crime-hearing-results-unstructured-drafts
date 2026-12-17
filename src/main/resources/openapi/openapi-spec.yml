@@ -292,8 +292,10 @@ paths:
         (anything no longer listed is removed) and applications whose linked cases or
         subject defendant are not selected are removed with their offences. Number, title
         and wording are taken as sent and frozen in the version. The version is compared
-        with the last version of the same day that admin received, and each offence and
-        application is labelled ADDED, AMENDED, REMOVED or UNCHANGED. Version 1 locks the
+        with the last version of the same day that admin received (SENT or
+        NOT_EMAILED_NO_INBOX); that version is fixed when the version is submitted and never
+        changes. Each offence and application is labelled ADDED, AMENDED, REMOVED or
+        UNCHANGED. Version 1 locks the
         day's case and defendant selection. When the courthouse has no admin inbox the
         version is still recorded, with emailStatus NOT_EMAILED_NO_INBOX.
         Submitting again after a failure always creates a new version. Not idempotent.
@@ -1500,7 +1502,11 @@ components:
           type: integer
           format: int32
           minimum: 1
-          description: The version the change labels were worked out against; absent for the day's first version
+          description: >-
+            The version the change labels were worked out against: the last earlier version
+            of the day that admin received (SENT or NOT_EMAILED_NO_INBOX) when this version
+            was submitted. Fixed at submit; absent when no earlier version had been received,
+            in which case everything is ADDED
         submittedBy:
           type: string
           format: uuid
