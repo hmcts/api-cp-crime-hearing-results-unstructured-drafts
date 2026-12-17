@@ -42,7 +42,7 @@ class OpenApiObjectsTest {
         assertThat(SubmissionState.class).hasDeclaredFields("hearingId", "hearingDay", "state", "draft",
                 "submission", "latestVersion", "lastSendOutcome", "rules");
         assertThat(Draft.class).hasDeclaredFields("draftVersion", "basedOnVersion", "hasUnsubmittedChanges",
-                "updatedBy", "updatedAt", "reasonForUse", "reasonForUseText", "priority", "announcedTime", "hearings");
+                "updatedBy", "updatedAt", "reasonForUse", "priority", "announcedTime", "hearings");
     }
 
     @Test
@@ -58,9 +58,11 @@ class OpenApiObjectsTest {
     }
 
     @Test
-    void reason_for_use_should_be_a_string_code_with_wording_in_responses_only() throws NoSuchFieldException {
+    void reason_for_use_should_be_a_string_code_with_wording_on_versions_only() throws NoSuchFieldException {
         assertThat(field(DraftContent.class, "reasonForUse")).isEqualTo(String.class);
         assertThat(Arrays.stream(DraftContent.class.getDeclaredFields()).map(Field::getName))
+                .doesNotContain("reasonForUseText");
+        assertThat(Arrays.stream(Draft.class.getDeclaredFields()).map(Field::getName))
                 .doesNotContain("reasonForUseText");
         assertThat(VersionSummary.class).hasDeclaredFields("reasonForUse", "reasonForUseText");
         assertThat(VersionDetail.class).hasDeclaredFields("reasonForUse", "reasonForUseText",

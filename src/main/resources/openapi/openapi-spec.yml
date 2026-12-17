@@ -1175,7 +1175,7 @@ components:
             REASON_REQUIRED). It must be valid in reference data today (422 REASON_INVALID),
             except that a save accepts a reason that is already saved, or that comes from the
             version being updated, even if it has since been retired. Only the code is sent;
-            the service adds the wording.
+            the service stores the wording with the version on submit.
         priority:
           $ref: '#/components/schemas/Priority'
         announcedTime:
@@ -1231,10 +1231,11 @@ components:
         reasonForUse:
           $ref: '#/components/schemas/ReasonForUse'
           description: >-
-            Code of the reason for use, as last saved; absent when the day is NOT_STARTED. To
-            show that it has changed while updating, compare it with latestVersion
-        reasonForUseText:
-          $ref: '#/components/schemas/ReasonForUseText'
+            Code of the reason for use, as last saved; absent when the day is NOT_STARTED. The
+            wording is not returned here: the UI takes it from the reasons it reads from
+            reference data, or from latestVersion. A code that is in neither has been retired,
+            and the user must choose another reason before submitting. To show that the reason
+            has changed while updating, compare it with latestVersion
         priority:
           $ref: '#/components/schemas/Priority'
         announcedTime:
@@ -1794,7 +1795,6 @@ components:
           updatedBy: 9a2e0000-0000-4000-8000-000000000061
           updatedAt: '2026-12-01T11:18:52Z'
           reasonForUse: COMPLEXITY
-          reasonForUseText: Complexity
           priority: URGENT
           announcedTime: '10:45'
           hearings:
@@ -1898,7 +1898,6 @@ components:
           updatedBy: 9a2e0000-0000-4000-8000-000000000061
           updatedAt: '2026-12-02T10:05:00Z'
           reasonForUse: COMPLEXITY
-          reasonForUseText: Complexity
           priority: NON_URGENT
           hearings:
             - hearingId: 7f1c2a4e-0000-4000-8000-000000000001
