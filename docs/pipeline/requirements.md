@@ -86,7 +86,7 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 - AC-005: Given `If-Match: "6"` matches, when PUT `.../submission/draft` with the whole tree, then 200 with the full state and draftVersion 7.
 - AC-006: Given another user saved after load, when PUT with a stale If-Match, then 409 with code DRAFT_CHANGED and who/when.
 - AC-007: Given the hearing no longer sits on the day, when PUT, then 422 HEARING_DAY_NOT_FOUND.
-- AC-008: Given version 1 exists for the day, when PUT changes the case/defendant selection, then 422 CASE_SELECTION_LOCKED.
+- AC-008: Given version 1 exists for the day, when PUT selects or unselects defendants, then 200: there is no selection lock, and the next version shows who was added or removed.
 - AC-026: Given no reason for use, when PUT, then 422 with code REASON_REQUIRED, field `reasonForUse` (CRA-485).
 - AC-027: Given a saved reason for use that has since been retired in reference data, when PUT sends the same reason, then 200; when PUT sends a different reason that is not valid today, then 422 REASON_INVALID.
 - AC-009: Given a body that is not valid JSON or breaks the schema, when PUT, then 400.

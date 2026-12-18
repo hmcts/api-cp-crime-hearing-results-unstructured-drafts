@@ -48,8 +48,8 @@ class OpenApiObjectsTest {
     void draft_tree_should_have_expected_fields() {
         assertThat(DraftContent.class).hasDeclaredFields("reasonForUse", "priority", "announcedTime", "cases",
                 "applications");
-        assertThat(ResultCase.class).hasDeclaredFields("caseId", "caseUrn", "canUnselect", "defendants");
-        assertThat(ResultDefendant.class).hasDeclaredFields("defendantId", "name", "selected", "canUnselect", "offences");
+        assertThat(ResultCase.class).hasDeclaredFields("caseId", "caseUrn", "defendants");
+        assertThat(ResultDefendant.class).hasDeclaredFields("defendantId", "name", "selected", "offences");
         assertThat(ResultOffence.class).hasDeclaredFields("offenceId", "number", "title", "wording", "text",
                 "changeType", "previousText");
         assertThat(ResultApplication.class).hasDeclaredFields("applicationId", "title", "subjectDefendantId",
