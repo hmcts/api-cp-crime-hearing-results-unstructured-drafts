@@ -6,41 +6,32 @@ info:
   description: >-
     Lets Magistrates' legal advisers type free-text results for each offence and court
     application on one hearing sitting day, save them as a draft, and send them to the
-    courthouse admin inbox as numbered versions. Admin open a version from the email link
-    and read the submission history. Any user who can open a hearing sees whether results
-    for it were sent to admin, and whether a send failed.
+    courthouse admin inbox as numbered versions.
 
 
-    All paths are relative to the service context path, /unstructured-drafts. The only
-    caller is the hearing UI. This contract is internal to the Common Platform: it is not
-    published to the API catalogue or exposed through API Management.
+    Internal to the Common Platform: the only caller is the hearing UI, and every path is
+    under the service context path, /unstructured-drafts.
 
 
-    Every request carries the CJSCPPUID header (the user), which the gateway sets from the
-    user's session. Hearing is called as that user, so hearing's access rules apply to every
-    operation. The service derives an action name from the method and path (shown on each
-    operation as x-action) and the authorisation rules decide on it (x-permission).
+    Every request carries the CJSCPPUID header (the user). Hearing is called as that user,
+    so its access rules apply. Each operation shows its action (x-action) and the permission
+    it needs (x-permission).
 
 
-    Requests and responses are application/json; errors are RFC 9457 problem details
-    (application/problem+json) with a machine-readable code. A vendor media type
-    (application/vnd.*) is refused: 415 in Content-Type, 406 in Accept. 400 means the
-    request is malformed or breaks this schema, which the UI should never send; 422 means a
-    well-formed request breaks a business rule, and lists every failing rule together.
+    Bodies are application/json; errors are RFC 9457 problem details with a machine-readable
+    code. Vendor media types are refused (415, 406). 400 means a malformed request, which
+    the UI should never send; 422 means a business rule failed, and lists every failure.
 
 
-    The draft for a sitting day is guarded by an ETag of its draft version. The state
-    responses carry it; save, discard and submit must send it back in If-Match.
+    The draft is guarded by an ETag of its draft version: save, discard and submit send it
+    back in If-Match.
 
 
-    Enumerations may gain values in later minor versions. Clients must accept a value they
-    do not recognise and treat it as unknown rather than fail.
+    Enumerations may gain values; clients must accept one they do not recognise.
 
 
-    This API processes personal data under Article 6(1)(e) UK GDPR (public task) and the
-    administration of justice provisions of Schedule 1 Part 2 DPA 2018. Special category
-    data, where present, is processed under Article 9(2)(f) UK GDPR (legal claims) or
-    Article 9(2)(g) (substantial public interest).
+    Personal data is processed under Article 6(1)(e) UK GDPR (public task) and Schedule 1
+    Part 2 DPA 2018; special category data under Article 9(2)(f) or 9(2)(g).
   version: 0.0.0
   contact:
     name: HMCTS
@@ -74,13 +65,12 @@ paths:
         - submission
       summary: Load the submission for one sitting day
       description: >-
-        Returns the state of the Send to admin tab for one hearing sitting day: the
-        submission status, the draft (checked against the
-        hearing, with anything no longer in it left out, without writing), the submission
-        ID, the latest version and what the user may do. A day with
-        nothing saved returns submissionStatus NOT_STARTED, no latestVersion and an empty
-        draft, never 404. When the hearing no longer sits on the day, a saved entry is
-        returned read only. The ETag is the draft version, "0" before the first save.
+        The state of the Send to admin tab for one sitting day: the submission status, the
+        draft, the submission ID, the latest version and what the user may do. The draft is
+        checked against the hearing and anything no longer in it is left out, without
+        writing. A day with nothing saved returns NOT_STARTED and an empty draft, never 404.
+        If the hearing no longer sits on the day, a saved entry is returned read only. The
+        ETag is the draft version, "0" before the first save.
       x-action: unstructured-drafts.get-submission
       x-permission: Send results to admin (CPR)
       parameters:
@@ -126,14 +116,13 @@ paths:
         - submission
       summary: Save the whole draft for one sitting day
       description: >-
-        Replaces the day's draft with the tree sent, if If-Match equals the current draft
-        version. The first save for a day checks that the hearing is in a Magistrates' court
-        and sits on that day, and creates the submission. The tree is checked against the
-        hearing: anything no longer in it is removed rather than refused, and URNs and names
-        are taken from hearing, not from the request. Defendants can be selected or
-        unselected at any time, including after a submit. The first save after a submit
-        starts a new draft from the latest version. Returns the full state with the new
-        draft version as the ETag.
+        Replaces the day's draft with the tree sent, if If-Match is the current draft
+        version. The first save checks that the hearing is a Magistrates' hearing sitting on
+        that day, and creates the submission; the first save after a submit starts a new
+        draft from the latest version. Anything no longer in the hearing is removed rather
+        than refused, and URNs and names come from hearing. Defendants can be selected or
+        unselected at any time. Returns the full state, with the new draft version as the
+        ETag.
       x-action: unstructured-drafts.save-draft
       x-permission: Send results to admin (CPR)
       parameters:
@@ -177,11 +166,9 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           description: >-
-            A business rule failed; errors lists every failure. Codes: HEARING_DAY_NOT_FOUND
-            (the hearing does not sit on hearingDay), NOT_MAGISTRATES_HEARING, REASON_REQUIRED
-            (no reason for use), REASON_INVALID (the reason for use is not valid in reference
-            data today and is not the one already saved), TEXT_TOO_LONG (a result over 10,000
-            characters).
+            A business rule failed; errors lists every failure (codes are explained on
+            RuleError). Codes: HEARING_DAY_NOT_FOUND, NOT_MAGISTRATES_HEARING,
+            REASON_REQUIRED, REASON_INVALID, TEXT_TOO_LONG.
           content:
             application/problem+json:
               schema:
@@ -203,11 +190,10 @@ paths:
         - submission
       summary: Discard the changes made while updating
       description: >-
-        Cancel while updating: deletes the draft started after the last submit, if
-        If-Match equals its draft version, and returns the state read only, showing the
-        last version sent. With no such draft it changes nothing and returns the current
-        state. Returns 200 with the state and its new ETag, rather than 204, so the UI can
-        show the restored state without another call.
+        Cancel while updating: deletes the draft started after the last submit, if If-Match
+        is its draft version, and returns the state showing the last version sent. With no
+        such draft it changes nothing. Returns 200 with the state, not 204, so the UI needs
+        no second call.
       x-action: unstructured-drafts.discard-draft-changes
       x-permission: Send results to admin (CPR)
       parameters:
@@ -256,20 +242,14 @@ paths:
         - versions
       summary: Save and submit the draft as a new version
       description: >-
-        Validates the whole draft and records it as the day's next version, then answers at
-        once with 201 Created: the version is stored as submitted, and can no longer change,
-        before the response is sent. The email to admin is sent in the background, and
-        notificationStatus in the body says how it stands. Every rule failure is returned together
-        as 422 and nothing is queued. The tree is checked against the hearing (anything no
-        longer in it is removed) and applications whose linked cases or subject defendant
-        are not selected are removed with their offences. Number, title and wording are
-        taken as sent and frozen in the version. The version is compared with the last
-        version of the same day that admin received (SENT or NOT_EMAILED_NO_INBOX); that
-        version is fixed when the version is submitted and never changes. Each offence and
-        application is labelled ADDED, AMENDED, REMOVED or UNCHANGED. When the courthouse
-        has no admin inbox the version is still recorded, with notificationStatus
-        NOT_EMAILED_NO_INBOX. Submitting again after a failure always creates a new version.
-        Not idempotent.
+        Validates the draft and records it as the day's next version, which can no longer
+        change. Returns 201 at once; the email is sent in the background, and
+        notificationStatus says how it stands (NOT_EMAILED_NO_INBOX when the courthouse has
+        no admin inbox). Rule failures are returned together as 422 and nothing is queued.
+        Anything no longer in the hearing is removed, as are applications whose linked cases
+        or subject defendant are not selected. Number, title and wording are frozen as sent.
+        Each offence and application is labelled ADDED, AMENDED, REMOVED or UNCHANGED
+        against comparedWithVersion. Not idempotent: every submit creates a new version.
       x-action: unstructured-drafts.submit-version
       x-permission: Send results to admin (CPR)
       parameters:
@@ -324,14 +304,10 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           description: >-
-            A business rule failed; errors lists every failure. Codes:
-            REASON_REQUIRED (no reason for use), REASON_INVALID (the reason for use is not
-            valid in reference data today, including one retired since it was saved),
-            PRIORITY_REQUIRED, ANNOUNCED_TIME_REQUIRED (Urgent without a time),
-            ANNOUNCED_TIME_INVALID (not a valid 24-hour time), TEXT_TOO_LONG,
-            HEARING_DAY_NOT_FOUND, NOT_MAGISTRATES_HEARING,
-            NOTHING_TO_SUBMIT (no change since the last version admin received, or nothing
-            left once items no longer in the hearing are removed).
+            A business rule failed; errors lists every failure (codes are explained on
+            RuleError). Codes: REASON_REQUIRED, REASON_INVALID, PRIORITY_REQUIRED,
+            ANNOUNCED_TIME_REQUIRED, ANNOUNCED_TIME_INVALID, TEXT_TOO_LONG,
+            HEARING_DAY_NOT_FOUND, NOT_MAGISTRATES_HEARING, NOTHING_TO_SUBMIT.
           content:
             application/problem+json:
               schema:
@@ -398,9 +374,8 @@ paths:
         - versions
       summary: One version as sent
       description: >-
-        The version as sent, from its stored tree, with its change labels, "version n of
-        total", previous and next, and the latest version's number and time so the UI can
-        show a newer-version banner. Versions never change.
+        The version as sent, from its stored tree, with its change labels. Versions never
+        change.
       x-action: unstructured-drafts.get-version
       x-permission: Send results to admin (CPR)
       parameters:
@@ -492,11 +467,9 @@ paths:
         - send-status
       summary: Send problems for the hearings on a court list
       description: >-
-        For the flags on My hearing list. Takes the list's own keys, reads the hearings on
-        that list from hearing as the user, and returns only those whose latest version for
-        that date is FAILED_TO_SEND or NOT_EMAILED_NO_INBOX. A hearing drops off as soon as
-        a later version for the day is received. Not paged: the list is one courthouse on
-        one date and usually empty.
+        For the flags on My hearing list. Reads the list's hearings from hearing as the
+        user, and returns only those whose latest version for the date is FAILED_TO_SEND or
+        NOT_EMAILED_NO_INBOX. Not paged: one courthouse on one date, usually empty.
       x-action: unstructured-drafts.get-court-list-send-status
       x-permission: Any identified user (hearing access applies)
       parameters:
@@ -633,9 +606,8 @@ components:
               $ref: '#/components/examples/InvalidRequestProblem'
     Unauthenticated:
       description: >-
-        The CJSCPPUID header is missing, or is not a user ID (UNAUTHENTICATED). The
-        authorisation filter may refuse such a request before the service sees it, and that
-        answer may carry no code.
+        CJSCPPUID is missing or is not a user ID (UNAUTHENTICATED). The authorisation filter
+        may refuse the request first, with no code.
       content:
         application/problem+json:
           schema:
@@ -645,9 +617,8 @@ components:
               $ref: '#/components/examples/UnauthenticatedProblem'
     Forbidden:
       description: >-
-        The authorisation rule refused the caller (the rule's own answer, which may carry no
-        code), or hearing refused the user (DEPENDENCY_ACCESS_DENIED). Reveals nothing about
-        the hearing.
+        The authorisation rule refused the caller (its answer may carry no code), or hearing
+        refused the user (DEPENDENCY_ACCESS_DENIED). Reveals nothing about the hearing.
       content:
         application/problem+json:
           schema:
@@ -657,10 +628,9 @@ components:
               $ref: '#/components/examples/ForbiddenProblem'
     Conflict:
       description: >-
-        DRAFT_CHANGED: If-Match is not the current draft version, because someone else saved
-        after this user loaded; updatedBy and updatedAt say who and when. The UI reloads.
-        SEND_IN_PROGRESS (submit only): the latest version is still within its 5-minute
-        send window.
+        DRAFT_CHANGED: someone else saved after this user loaded; updatedBy and updatedAt
+        say who and when, and the UI reloads. SEND_IN_PROGRESS (submit only): the latest
+        version is still within its 5-minute send window.
       content:
         application/problem+json:
           schema:
@@ -774,10 +744,9 @@ components:
     ReasonForUse:
       type: string
       description: >-
-        Code of the reason for using the form instead of entering the results (CRA-485), for
-        example COMPLEXITY. The reasons are held in reference data, so this is a string, not
-        an enumeration, and reasons may be added or retired without a change to this
-        contract. The UI reads the list from reference data, not from this API.
+        Code of the reason for using the form (CRA-485), for example COMPLEXITY. A string,
+        not an enumeration: the reasons are held in reference data, and the UI reads the
+        list from there.
       maxLength: 50
       example: COMPLEXITY
 
@@ -992,13 +961,10 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        The whole draft, sent to save and to submit. It holds at least one case or
-        application. The reason for use is checked by the service on save and submit (422),
-        and priority and announced time on submit (422); none of them is checked by the
-        schema. changeType and previousText are set only in a version and are ignored in
-        requests. The tree rules that use if/then and contains (DraftContent, ResultCase,
-        ResultDefendant) are not enforced by generated code; the service checks them and
-        answers 400.
+        The whole draft, sent to save and to submit, with at least one case or application.
+        Reason for use, priority and announced time are checked by the service (422), not by
+        the schema. The tree rules that use if/then and contains are not enforced by
+        generated code; the service checks them and answers 400.
       required:
         - cases
         - applications
@@ -1006,11 +972,9 @@ components:
         reasonForUse:
           $ref: '#/components/schemas/ReasonForUse'
           description: >-
-            Code of the reason for use, from reference data. Required on save and submit (422
-            REASON_REQUIRED). It must be valid in reference data today (422 REASON_INVALID),
-            except that a save accepts a reason that is already saved, or that comes from the
-            version being updated, even if it has since been retired. Only the code is sent;
-            the service stores the wording with the version on submit.
+            Required on save and submit (422 REASON_REQUIRED), and valid in reference data
+            today (422 REASON_INVALID), except that a save accepts the reason already saved
+            or the one from the version being updated. Only the code is sent.
         priority:
           $ref: '#/components/schemas/Priority'
         announcedTime:
@@ -1018,9 +982,8 @@ components:
           format: HH:mm
           description: >-
             Time the court announced the result, 24-hour HH:mm. Required when priority is
-            URGENT (422 ANNOUNCED_TIME_REQUIRED); checked to be a real time (422
-            ANNOUNCED_TIME_INVALID), not whether it is past or future. Not checked by the
-            schema, so a save keeps whatever was entered.
+            URGENT. Checked on submit (422), not by the schema, so a save keeps whatever was
+            entered.
           maxLength: 5
           example: '10:45'
         cases:
@@ -1080,11 +1043,9 @@ components:
         reasonForUse:
           $ref: '#/components/schemas/ReasonForUse'
           description: >-
-            Code of the reason for use, as last saved; absent when the day is NOT_STARTED. The
-            wording is not returned here: the UI takes it from the reasons it reads from
-            reference data, or from latestVersion. A code that is in neither has been retired,
-            and the user must choose another reason before submitting. To show that the reason
-            has changed while updating, compare it with latestVersion
+            Code as last saved; absent when NOT_STARTED. The wording is not returned: the UI
+            takes it from reference data or from latestVersion. A code in neither has been
+            retired, and the user must choose another before submitting.
         priority:
           $ref: '#/components/schemas/Priority'
         announcedTime:
@@ -1310,9 +1271,8 @@ components:
               minimum: 1
               description: >-
                 The version the change labels were worked out against: the last earlier
-                version of the day that admin received (SENT or NOT_EMAILED_NO_INBOX) when
-                this version was submitted. Fixed at submit; absent when no earlier version
-                had been received, in which case everything is ADDED
+                version of the day that admin received (SENT or NOT_EMAILED_NO_INBOX), fixed
+                at submit. Absent when there was none, in which case everything is ADDED.
             announcedTime:
               description: Time the court announced the result, as submitted
               $ref: '#/components/schemas/TimeOfDay'
@@ -1434,9 +1394,8 @@ components:
     Problem:
       type: object
       description: >-
-        RFC 9457 problem details. Every problem the service generates carries code. Only the
-        authorisation filter's own refusals (a 401 without CJSCPPUID and the rule's 403) may
-        carry no code.
+        RFC 9457 problem details. Every problem the service generates carries code; only the
+        authorisation filter's own 401 and 403 may not.
       properties:
         type:
           description: URI reference identifying the problem type; about:blank for the generic types
@@ -1491,10 +1450,14 @@ components:
           type: string
           maxLength: 100
           description: >-
-            REASON_REQUIRED, REASON_INVALID, PRIORITY_REQUIRED, ANNOUNCED_TIME_REQUIRED,
-            ANNOUNCED_TIME_INVALID,
-            TEXT_TOO_LONG, HEARING_DAY_NOT_FOUND, NOTHING_TO_SUBMIT,
-            NOT_MAGISTRATES_HEARING. A string: codes may be added.
+            REASON_REQUIRED (no reason for use); REASON_INVALID (not valid in reference data
+            today; a save accepts the reason already saved); PRIORITY_REQUIRED;
+            ANNOUNCED_TIME_REQUIRED (Urgent without a time); ANNOUNCED_TIME_INVALID (not a
+            24-hour time); TEXT_TOO_LONG (a result over 10,000 characters);
+            HEARING_DAY_NOT_FOUND (the hearing does not sit on hearingDay);
+            NOT_MAGISTRATES_HEARING; NOTHING_TO_SUBMIT (no change since the last version
+            admin received, or nothing left once items no longer in the hearing are
+            removed). A string: codes may be added.
         field:
           type: string
           maxLength: 500
