@@ -47,7 +47,7 @@ Array and string bounds (`maxItems`, `maxLength`) are generous guards against ma
 7. Hearing send status is `{ status, latestVersion, lastReceivedVersion }` (Q13), at `/hearings/{hearingId}/{hearingDay}/send-status`.
 8. Court-list send status at `/send-status` returns only FAILED_TO_SEND and NOT_EMAILED_NO_INBOX hearings (Q12).
 9. 401, 406, 500, 502 and 503 on every operation; 415 and 428 where a body or If-Match is taken.
-10. `VersionDetail.otherSubmissionDays`, `comparedWithVersion`, `previousPriority`, `previousAnnouncedTime`.
+10. `VersionDetail.otherSubmissionDays` and the `previous` object. Which version a submission is compared against has not been decided, so the contract has no field naming it.
 11. Reason for use (CRA-485): requests carry the code only, as a string, because the list is held in reference data; submitted versions add the wording, stored when the version is submitted; the draft returns the code only. `previousReasonForUse` and its text are returned on a version when the reason changed. Codes REASON_REQUIRED (save and submit) and REASON_INVALID.
 12. One hearing per submission: cases from other hearings in the same list are out of scope, so the tree has no hearing level and no `origin`; the hearing is the one in the path.
 13. No selection lock: defendants can be selected or unselected at any time, including when amending a submission, so there is no CASE_SELECTION_LOCKED, `caseSelectionLocked`, `canChangeCaseSelection` or `canUnselect`.

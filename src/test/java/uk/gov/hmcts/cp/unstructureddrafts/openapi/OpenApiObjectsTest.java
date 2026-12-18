@@ -106,7 +106,8 @@ class OpenApiObjectsTest {
                 .doesNotContain("outcome", "submissionId");
         assertThat(VersionSummary.class).hasDeclaredFields("notificationStatus", "sentAt", "failedAt");
         assertThat(names(VersionDetail.class)).contains("totalVersions", "latestSubmittedAt")
-                .doesNotContain("previousVersion", "nextVersion", "latestVersion", "outcome");
+                .doesNotContain("previousVersion", "nextVersion", "latestVersion", "outcome",
+                        "comparedWithVersion");
         assertThat(RulesProblem.class).hasDeclaredFields("code", "errors");
         assertThat(NotificationStatus.values()).extracting(Enum::name)
                 .containsExactly("SENDING", "SENT", "FAILED_TO_SEND", "NOT_EMAILED_NO_INBOX");

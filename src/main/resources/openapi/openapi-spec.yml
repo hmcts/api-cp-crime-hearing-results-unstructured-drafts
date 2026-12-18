@@ -249,7 +249,8 @@ paths:
         Anything no longer in the hearing is removed, as are applications whose linked cases
         or subject defendant are not selected. Number, title and wording are frozen as sent.
         Each offence and application is labelled ADDED, AMENDED, REMOVED or UNCHANGED
-        against comparedWithVersion. Not idempotent: every submit creates a new version.
+        against an earlier version of the day; which one has not been decided. Not
+        idempotent: every submit creates a new version.
       x-action: unstructured-drafts.submit-version
       x-permission: Send results to admin (CPR)
       parameters:
@@ -770,8 +771,8 @@ components:
     ChangeType:
       type: string
       description: >-
-        How the result text of an offence or application changed against the version it
-        was compared with (the last version of the same day that admin received)
+        How the result text of an offence or application changed against an earlier
+        version of the same day. Which version it is compared against has not been decided.
       enum:
         - ADDED
         - AMENDED
@@ -1213,8 +1214,8 @@ components:
     PreviousValues:
       type: object
       description: >-
-        Values in comparedWithVersion that this version changed. Each is present only when
-        it changed.
+        Values this version changed, as they were in the version it was compared against.
+        Each is present only when it changed.
       properties:
         reasonForUse:
           description: Code of the earlier reason for use; compared by code
@@ -1265,19 +1266,11 @@ components:
               description: When the day's latest version was submitted, for the newer-version banner
               type: string
               format: date-time
-            comparedWithVersion:
-              type: integer
-              format: int32
-              minimum: 1
-              description: >-
-                The version the change labels were worked out against: the last earlier
-                version of the day that admin received (SENT or NOT_EMAILED_NO_INBOX), fixed
-                at submit. Absent when there was none, in which case everything is ADDED.
             announcedTime:
               description: Time the court announced the result, as submitted
               $ref: '#/components/schemas/TimeOfDay'
             previous:
-              description: Absent when none of these values changed against comparedWithVersion
+              description: Absent when none of these values changed
               $ref: '#/components/schemas/PreviousValues'
             sentTo:
               type: string
@@ -1455,9 +1448,9 @@ components:
             ANNOUNCED_TIME_REQUIRED (Urgent without a time); ANNOUNCED_TIME_INVALID (not a
             24-hour time); TEXT_TOO_LONG (a result over 10,000 characters);
             HEARING_DAY_NOT_FOUND (the hearing does not sit on hearingDay);
-            NOT_MAGISTRATES_HEARING; NOTHING_TO_SUBMIT (no change since the last version
-            admin received, or nothing left once items no longer in the hearing are
-            removed). A string: codes may be added.
+            NOT_MAGISTRATES_HEARING; NOTHING_TO_SUBMIT (nothing left once items no longer
+            in the hearing are removed, or no change against the version it would be
+            compared against, which has not been decided). A string: codes may be added.
         field:
           type: string
           maxLength: 500
@@ -1720,7 +1713,6 @@ components:
         submissionId: 5e440000-0000-4000-8000-000000000053
         totalVersions: 3
         latestSubmittedAt: '2026-12-03T12:02:40Z'
-        comparedWithVersion: 1
         announcedTime: '10:45'
         previous:
           reasonForUse: VOLUME_IN_COURTROOM

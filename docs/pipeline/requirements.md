@@ -106,8 +106,8 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 
 ### FR-005 / FR-006 — History
 - AC-018: Given versions 1–3, when GET `.../submission/versions`, then 200 with versions 3, 2, 1 in that order.
-- AC-019: Given version 2 of 3, when GET `.../submission/versions/2`, then 200 with the stored tree, `totalVersions` 3, previous 1, next 3 and `latestVersion` 3 with its time.
-- AC-029: Given the reason for use changed from version 1 to version 2, when GET `.../submission/versions/2`, then 200 with `reasonForUse`, `reasonForUseText`, `previousReasonForUse` and `previousReasonForUseText`; the list returns the reason of each version.
+- AC-019: Given version 2 of 3, when GET `.../submission/versions/2`, then 200 with the stored tree, `totalVersions` 3 and `latestSubmittedAt`.
+- AC-029: Given the reason for use changed from version 1 to version 2, when GET `.../submission/versions/2`, then 200 with `reasonForUse`, `reasonForUseText` and the earlier code and wording in `previous`; the list returns the reason of each version.
 - AC-020: Given version 9 does not exist, when GET `.../submission/versions/9`, then 404.
 
 ### FR-007 — Resolve submission (withdrawn)
