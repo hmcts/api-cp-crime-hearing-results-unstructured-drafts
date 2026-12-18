@@ -21,7 +21,7 @@ Magistrates' legal advisers type free-text results per offence and application f
 ## Functional requirements
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-001 | Return the submission state for one hearing sitting day: state, draft tree, submission, latest version, last send outcome, rules; with an ETag of the draft version | Must |
+| FR-001 | Return the submission state for one hearing sitting day: submission status, notification status, draft tree, submission, latest version, last send outcome, rules; with an ETag of the draft version | Must |
 | FR-002 | Replace the day's draft whole (conditional on If-Match), checking it against the hearing | Must |
 | FR-003 | Discard unsaved changes made while updating, returning to the last version sent | Must |
 | FR-004 | Submit the draft as a new numbered version; validate before accepting; return 201 with Location | Must |
@@ -62,7 +62,7 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 | `updatedBy`, `submittedBy` | Internal identifier | User UUID only. Names are never stored or returned; the UI looks them up if needed |
 | `sentTo` (admin inbox) | Organisational mailbox | The inbox email address (Q9) |
 | `reasonForUse`, `reasonForUseText` and their `previous...` fields | Operational | Code and wording from reference data |
-| state, priority, outcome, changeType, times, versions | Operational | |
+| submissionStatus, notificationStatus, priority, outcome, changeType, times, versions | Operational | |
 
 ## Non-functional requirements
 | ID | Category | Requirement | Threshold |
@@ -77,7 +77,8 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 
 ## Acceptance criteria
 ### FR-001 — Load submission state
-- AC-001: Given a day with no saved draft, when GET `.../submission`, then 200 with `state` NOT_STARTED and an empty draft (never 404).
+- AC-001: Given a day with no saved draft, when GET `.../submission`, then 200 with `submissionStatus` NOT_STARTED, no `notificationStatus` and an empty draft (never 404).
+- AC-001A: Given version 1 failed to send and the user has started an update, when GET `.../submission`, then 200 with `submissionStatus` DRAFT and `notificationStatus` FAILED_TO_SEND.
 - AC-002: Given a saved draft at draftVersion 6, when GET `.../submission`, then 200 with header `ETag: "6"` and `draft.draftVersion` 6.
 - AC-003: Given a user without the permission or hearing access, when GET `.../submission`, then 403 with no hearing details in the body.
 - AC-004: Given hearing does not answer in time, when GET `.../submission`, then 503 with code HEARING_UNAVAILABLE.

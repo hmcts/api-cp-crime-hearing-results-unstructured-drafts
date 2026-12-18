@@ -38,7 +38,8 @@ class OpenApiObjectsTest {
 
     @Test
     void submission_state_should_have_expected_fields() {
-        assertThat(SubmissionState.class).hasDeclaredFields("hearingId", "hearingDay", "state", "draft",
+        assertThat(SubmissionState.class).hasDeclaredFields("hearingId", "hearingDay", "submissionStatus",
+                "notificationStatus", "draft",
                 "submission", "latestVersion", "lastSendOutcome", "rules");
         assertThat(Draft.class).hasDeclaredFields("draftVersion", "basedOnVersion", "hasUnsubmittedChanges",
                 "updatedBy", "updatedAt", "reasonForUse", "priority", "announcedTime", "cases", "applications");

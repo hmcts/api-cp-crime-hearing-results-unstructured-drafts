@@ -51,7 +51,8 @@ Array and string bounds (`maxItems`, `maxLength`) are generous guards against ma
 11. Reason for use (CRA-485): requests carry the code only, as a string, because the list is held in reference data; submitted versions add the wording, stored when the version is submitted; the draft returns the code only. `previousReasonForUse` and its text are returned on a version when the reason changed. Codes REASON_REQUIRED (save and submit) and REASON_INVALID.
 12. One hearing per submission: cases from other hearings in the same list are out of scope, so the tree has no hearing level and no `origin`; the hearing is the one in the path.
 13. No selection lock: defendants can be selected or unselected at any time, including when amending a submission, so there is no CASE_SELECTION_LOCKED, `caseSelectionLocked`, `canChangeCaseSelection` or `canUnselect`.
-14. No `copyLink` in any payload; fields with no value are absent (`@JsonInclude(NON_NULL)`).
+14. Two statuses, as stored: `submissionStatus` (NOT_STARTED, DRAFT, SUBMITTED) for the submission lifecycle and `notificationStatus` (the latest version's email outcome) for the email. One merged `state` hid a failed or sending email while a draft was being updated.
+15. No `copyLink` in any payload; fields with no value are absent (`@JsonInclude(NON_NULL)`).
 
 ## Template changes
 - `gradle/openapi.gradle`: packages `uk.gov.hmcts.cp.unstructureddrafts.openapi.{api,model}` and `@JsonInclude(NON_NULL)`.
