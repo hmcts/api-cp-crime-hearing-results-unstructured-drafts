@@ -75,11 +75,11 @@ paths:
       summary: Load the submission for one sitting day
       description: >-
         Returns the state of the Send to admin tab for one hearing sitting day: the
-        submission status and the notification status, the draft (checked against the
+        submission status, the draft (checked against the
         hearing, with anything no longer in it left out, without writing), the submission
         ID, the latest version and what the user may do. A day with
-        nothing saved returns submissionStatus NOT_STARTED, no notificationStatus and an
-        empty draft, never 404. When the hearing no longer sits on the day, a saved entry is
+        nothing saved returns submissionStatus NOT_STARTED, no latestVersion and an empty
+        draft, never 404. When the hearing no longer sits on the day, a saved entry is
         returned read only. The ETag is the draft version, "0" before the first save.
       x-action: unstructured-drafts.get-submission
       x-permission: Send results to admin (CPR)
@@ -744,7 +744,7 @@ components:
         Where the day's submission is. NOT_STARTED: nothing saved for the day. DRAFT: a draft
         is saved, either before the first submit or while updating after one (basedOnVersion
         says which). SUBMITTED: no draft, and at least one version has been submitted. The
-        email is reported separately, in notificationStatus.
+        email is reported separately, in the latest version's notificationStatus.
       enum:
         - NOT_STARTED
         - DRAFT
@@ -1193,16 +1193,13 @@ components:
           format: uuid
         submissionStatus:
           $ref: '#/components/schemas/SubmissionStatus'
-        notificationStatus:
-          description: >-
-            Status of the email for the day's latest version, kept separate from
-            submissionStatus so it still shows while a draft is being updated. Absent before
-            the first submit.
-          $ref: '#/components/schemas/NotificationStatus'
         draft:
           $ref: '#/components/schemas/Draft'
         latestVersion:
-          description: The day's latest version; absent before the first submit
+          description: >-
+            The day's latest version, with the status of its email in notificationStatus;
+            absent before the first submit. It is returned whatever the submissionStatus, so
+            a failed or sending email still shows while a draft is being updated.
           $ref: '#/components/schemas/VersionSummary'
         rules:
           $ref: '#/components/schemas/Rules'
@@ -1551,7 +1548,6 @@ components:
         hearingDay: '2026-12-01'
         submissionId: 5e440000-0000-4000-8000-000000000051
         submissionStatus: SUBMITTED
-        notificationStatus: SENT
         draft:
           draftVersion: 6
           basedOnVersion: 2

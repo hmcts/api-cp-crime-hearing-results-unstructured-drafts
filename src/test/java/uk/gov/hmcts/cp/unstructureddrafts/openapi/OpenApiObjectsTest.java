@@ -43,8 +43,9 @@ class OpenApiObjectsTest {
     @Test
     void submission_state_should_have_expected_fields() {
         assertThat(SubmissionState.class).hasDeclaredFields("hearingId", "hearingDay", "submissionStatus",
-                "notificationStatus", "draft", "submissionId", "latestVersion", "rules");
-        assertThat(names(SubmissionState.class)).doesNotContain("submission", "lastSendOutcome", "state");
+                "draft", "submissionId", "latestVersion", "rules");
+        assertThat(names(SubmissionState.class)).doesNotContain("submission", "lastSendOutcome", "state",
+                "notificationStatus");
         assertThat(names(Rules.class)).containsExactlyInAnyOrder("canEdit", "canUpdate", "canSubmit");
         assertThat(Draft.class).hasDeclaredFields("draftVersion", "basedOnVersion", "hasUnsubmittedChanges",
                 "updatedBy", "updatedAt", "reasonForUse", "priority", "announcedTime", "cases", "applications");
