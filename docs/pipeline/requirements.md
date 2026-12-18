@@ -40,7 +40,7 @@ Base path `/unstructured-drafts`. All bodies `application/json`. All new (no bre
 |---|---|---|---|---|
 | GET | `/hearings/{hearingId}/{hearingDay}/submission` | `unstructured-drafts.get-submission` | CPR | FR-001 |
 | PUT | `/hearings/{hearingId}/{hearingDay}/submission/draft` | `unstructured-drafts.save-draft` | CPR | FR-002 |
-| DELETE | `/hearings/{hearingId}/{hearingDay}/submission/draft/changes` | `unstructured-drafts.discard-draft-changes` | CPR | FR-003 |
+| DELETE | `/hearings/{hearingId}/{hearingDay}/submission/draft` | `unstructured-drafts.discard-draft-changes` | CPR | FR-003 |
 | POST | `/hearings/{hearingId}/{hearingDay}/submission/versions` | `unstructured-drafts.submit-version` | CPR | FR-004 |
 | GET | `/hearings/{hearingId}/{hearingDay}/submission/versions` | `unstructured-drafts.get-versions` | CPR | FR-005 |
 | GET | `/hearings/{hearingId}/{hearingDay}/submission/versions/{version}` | `unstructured-drafts.get-version` | CPR | FR-006 |
@@ -68,7 +68,7 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 |---|---|---|---|
 | NFR-001 | Performance | Calls that depend on hearing return 503 HEARING_UNAVAILABLE when hearing does not answer in time | Status call timeout about 5 s (LLD 4.5) |
 | NFR-002 | Security | No PII in spec examples or logs; examples use synthetic values | Zero tolerance |
-| NFR-003 | Data sharing | Data classification documented per field | All response models |
+| NFR-003 | Data sharing | Personal-data fields say so in their descriptions; the contract states no protective marking (decided on review) | All response models |
 | NFR-004 | Security | `CJSCPPUID` header on every request (401 UNAUTHENTICATED when missing or not a user ID); access refused with 403 that reveals nothing. No OAuth 2 bearer, no APIM subscription key | All operations |
 | NFR-005 | Concurrency | Optimistic concurrency via ETag / If-Match on draft version | Save, cancel, submit |
 | NFR-006 | Availability | Emergency switch off returns 503 SUBMISSIONS_DISABLED | Save, submit |
@@ -92,7 +92,7 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 - AC-009: Given a body that is not valid JSON or breaks the schema, when PUT, then 400.
 
 ### FR-003 — Cancel changes
-- AC-010: Given a draft row while UPDATING, when DELETE `.../submission/draft/changes` with matching If-Match, then 200 with the state built from the last version, mode READ_ONLY.
+- AC-010: Given a draft row while UPDATING, when DELETE `.../submission/draft` with matching If-Match, then 200 with the state built from the last version, `submissionStatus` SUBMITTED and `canEdit` false.
 - AC-011: Given a stale If-Match, when DELETE, then 409 DRAFT_CHANGED.
 
 ### FR-004 — Submit version
@@ -102,7 +102,7 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 - AC-028: Given no reason for use, when POST, then 422 REASON_REQUIRED; given a reason not valid in reference data today, including one retired since it was saved, then 422 REASON_INVALID.
 - AC-015: Given the latest version is within its 5-minute send window, when POST, then 409 SEND_IN_PROGRESS.
 - AC-016: Given nothing changed since the last version admin received, when POST, then 422 NOTHING_TO_SUBMIT.
-- AC-017: Given the courthouse has no admin inbox, when POST, then 201 with emailStatus NOT_EMAILED_NO_INBOX, no error.
+- AC-017: Given the courthouse has no admin inbox, when POST, then 201 with notificationStatus NOT_EMAILED_NO_INBOX, no error.
 
 ### FR-005 / FR-006 — History
 - AC-018: Given versions 1–3, when GET `.../submission/versions`, then 200 with versions 3, 2, 1 in that order.
@@ -114,7 +114,7 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 - Withdrawn: the email and Copy link carry the hearing ID and sitting day (`…/send-to-admin/{hearingDay}/versions/{n}`), so the UI selects the day directly. `GET /submissions/{submissionId}` and SUBMISSION_NOT_FOUND are removed.
 
 ### FR-008 — Hearing send status
-- AC-022: Given version 2 for the day lists the hearing and was sent, when GET `.../send-status`, then 200 with `status` SENT, `latestVersion` 2 and `lastReceivedVersion` 2; given no submitted version lists it, then `status` NOT_SUBMITTED with no version fields.
+- AC-022: Given version 2 for the day lists the hearing and was sent, when GET `.../send-status`, then 200 with `notificationStatus` SENT, `latestVersion` 2 and `lastReceivedVersion` 2; given nothing submitted for the day, then no `notificationStatus` and no version fields.
 
 ### FR-009 — Court-list send status for My hearing list
 - AC-023: Given a court list with one failed submission, when GET `/send-status?courtCentreId=&date=`, then 200 listing that hearing with outcome FAILED_TO_SEND and failedAt.

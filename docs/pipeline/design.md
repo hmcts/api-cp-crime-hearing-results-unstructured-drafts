@@ -41,7 +41,7 @@ Array and string bounds (`maxItems`, `maxLength`) are generous guards against ma
 1. `submittedBy`, `updatedBy` are user UUIDs; no names stored or returned (Q8).
 2. Errors are problem+json with `errors[]` on 422 (Q16).
 3. Submit body has no `draftVersion`; If-Match only (Q5).
-4. Submit returns 201 Created with `Location` and the body `{ submissionId, version, emailStatus }` (Q7). 201, not 202, because the version is stored and locked before the response; only the email is sent afterwards.
+4. Submit returns 201 Created with `Location` and the body `{ submissionId, version, notificationStatus }` (Q7). 201, not 202, because the version is stored and locked before the response; only the email is sent afterwards.
 5. `number` and `title` required on offences, and `title` on applications, in the draft and on submit; missing is 400 (Q11a).
 6. No ITEM_DETAILS_REQUIRED or DEFENDANT_REQUIRED codes; tree rules are 400 (Q11).
 7. Hearing send status is `{ status, latestVersion, lastReceivedVersion }` (Q13), at `/hearings/{hearingId}/{hearingDay}/send-status`.
@@ -53,7 +53,10 @@ Array and string bounds (`maxItems`, `maxLength`) are generous guards against ma
 13. No selection lock: defendants can be selected or unselected at any time, including when amending a submission, so there is no CASE_SELECTION_LOCKED, `caseSelectionLocked`, `canChangeCaseSelection` or `canUnselect`.
 14. Two statuses, as stored: `submissionStatus` (NOT_STARTED, DRAFT, SUBMITTED) for the submission lifecycle and `notificationStatus` (the latest version's email outcome) for the email. One merged `state` hid a failed or sending email while a draft was being updated.
 15. Links name the day, not the submission: `…/send-to-admin/{hearingDay}/versions/{n}` and `…/send-to-admin/{hearingDay}`, so there is no submission lookup endpoint. A version's email outcome is `notificationStatus`, the same name as on the state; `outcome` stays only on `lastSendOutcome` and the send-status responses.
-16. No `copyLink` in any payload; fields with no value are absent (`@JsonInclude(NON_NULL)`).
+16. One name for the email status: `notificationStatus`, with the schema `NotificationStatus`, on the state, every version, the submit response and both send-status responses. A hearing with nothing submitted has no `notificationStatus`, so there is no separate send-status enum.
+17. No derivable fields. The state has a top-level `submissionId` and `latestVersion` (with `sentAt` and `failedAt`), and no `submission`, `lastSendOutcome` or `rules.mode` (mode follows from `submissionStatus` and `basedOnVersion`). `VersionDetail` is `VersionSummary` plus the content; previous and next follow from `version` and `totalVersions`; earlier values sit in one `previous` object. `hasUnsubmittedChanges` stays, because a draft saved while updating can equal the version it started from.
+18. Cancel while updating is `DELETE …/submission/draft`; the operation and action keep their names.
+19. No `copyLink` in any payload; fields with no value are absent (`@JsonInclude(NON_NULL)`).
 
 ## Template changes
 - `gradle/openapi.gradle`: packages `uk.gov.hmcts.cp.unstructureddrafts.openapi.{api,model}` and `@JsonInclude(NON_NULL)`.
