@@ -30,8 +30,9 @@ class OpenApiObjectsTest {
 
     @Test
     void generated_apis_should_have_expected_methods() {
-        assertThat(SubmissionApi.class).hasDeclaredMethods("getSubmission", "saveDraft", "discardDraftChanges",
-                "getSubmissionById");
+        assertThat(SubmissionApi.class).hasDeclaredMethods("getSubmission", "saveDraft", "discardDraftChanges");
+        assertThat(SubmissionApi.class.getDeclaredMethods())
+                .noneMatch(method -> method.getName().equals("getSubmissionById"));
         assertThat(VersionsApi.class).hasDeclaredMethods("submitVersion", "getVersions", "getVersion");
         assertThat(SendStatusApi.class).hasDeclaredMethods("getHearingSendStatus", "getCourtListSendStatus");
     }

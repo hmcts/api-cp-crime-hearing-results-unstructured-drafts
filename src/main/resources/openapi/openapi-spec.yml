@@ -470,56 +470,6 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 
-  /submissions/{submissionId}:
-    parameters:
-      - $ref: '#/components/parameters/SubmissionId'
-    get:
-      operationId: getSubmissionById
-      tags:
-        - submission
-      summary: Resolve a submission to its hearing and sitting day
-      description: >-
-        Resolves the submission ID in an email link to the hearing and sitting day it was
-        made for, so the UI can select that day and open the version.
-      x-action: unstructured-drafts.get-submission-by-id
-      x-permission: Send results to admin (CPR)
-      parameters:
-        - $ref: '#/components/parameters/CjscppuidHeader'
-        - $ref: '#/components/parameters/CppclientcorrelationidHeader'
-      responses:
-        '200':
-          description: The hearing and day of the submission
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SubmissionLocation'
-              examples:
-                location:
-                  $ref: '#/components/examples/SubmissionLocation'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          description: No such submission (SUBMISSION_NOT_FOUND)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/CodedProblem'
-              examples:
-                notFound:
-                  $ref: '#/components/examples/SubmissionNotFoundProblem'
-        '406':
-          $ref: '#/components/responses/NotAcceptable'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '502':
-          $ref: '#/components/responses/DependencyFailed'
-        '503':
-          $ref: '#/components/responses/ServiceUnavailable'
-
   /hearings/{hearingId}/{hearingDay}/send-status:
     parameters:
       - $ref: '#/components/parameters/HearingId'
@@ -689,15 +639,6 @@ components:
         type: integer
         format: int32
         minimum: 1
-
-    SubmissionId:
-      in: path
-      name: submissionId
-      required: true
-      description: The submission for one hearing sitting day
-      schema:
-        type: string
-        format: uuid
 
   headers:
     ETag:
@@ -1242,7 +1183,7 @@ components:
         - reasonForUse
         - reasonForUseText
         - priority
-        - outcome
+        - notificationStatus
       properties:
         version:
           description: Version number, from 1 for each sitting day
@@ -1263,7 +1204,7 @@ components:
           $ref: '#/components/schemas/ReasonForUseText'
         priority:
           $ref: '#/components/schemas/Priority'
-        outcome:
+        notificationStatus:
           $ref: '#/components/schemas/EmailOutcome'
 
     LastSendOutcome:
@@ -1420,7 +1361,7 @@ components:
         - reasonForUse
         - reasonForUseText
         - priority
-        - outcome
+        - notificationStatus
         - cases
         - applications
       properties:
@@ -1504,14 +1445,14 @@ components:
           format: email
           maxLength: 320
           description: The courthouse admin inbox (an organisational mailbox); absent when NOT_EMAILED_NO_INBOX
-        outcome:
+        notificationStatus:
           $ref: '#/components/schemas/EmailOutcome'
         sentAt:
-          description: When the email was sent, when the outcome is SENT
+          description: When the email was sent, when notificationStatus is SENT
           type: string
           format: date-time
         failedAt:
-          description: When the send failed, when the outcome is FAILED_TO_SEND
+          description: When the send failed, when notificationStatus is FAILED_TO_SEND
           type: string
           format: date-time
         otherSubmissionDays:
@@ -1533,26 +1474,6 @@ components:
           maxItems: 500
           items:
             $ref: '#/components/schemas/ResultApplication'
-
-    SubmissionLocation:
-      type: object
-      required:
-        - submissionId
-        - hearingId
-        - hearingDay
-      properties:
-        submissionId:
-          description: The submission ID that was resolved
-          type: string
-          format: uuid
-        hearingId:
-          type: string
-          format: uuid
-          description: The hearing the submission was made from
-        hearingDay:
-          description: The sitting day of the submission
-          type: string
-          format: date
 
     HearingSendStatus:
       type: object
@@ -1679,7 +1600,7 @@ components:
           description: >-
             Machine-readable code; each response says which codes it carries. A string, not
             a closed list: codes may be added. INVALID_REQUEST (400); UNAUTHENTICATED (401);
-            DEPENDENCY_ACCESS_DENIED (403); VERSION_NOT_FOUND, SUBMISSION_NOT_FOUND (404);
+            DEPENDENCY_ACCESS_DENIED (403); VERSION_NOT_FOUND (404);
             NOT_ACCEPTABLE (406); DRAFT_CHANGED, SEND_IN_PROGRESS (409);
             UNSUPPORTED_MEDIA_TYPE (415); RULES_FAILED (422, see errors);
             PRECONDITION_REQUIRED (428); INTERNAL_ERROR (500); DEPENDENCY_FAILED (502);
@@ -1818,7 +1739,7 @@ components:
           reasonForUse: COMPLEXITY
           reasonForUseText: Complexity
           priority: URGENT
-          outcome: SENT
+          notificationStatus: SENT
         lastSendOutcome:
           version: 2
           outcome: SENT
@@ -1953,14 +1874,14 @@ components:
             reasonForUse: COMPLEXITY
             reasonForUseText: Complexity
             priority: URGENT
-            outcome: SENT
+            notificationStatus: SENT
           - version: 1
             submittedBy: 9a2e0000-0000-4000-8000-000000000062
             submittedAt: '2026-12-01T10:50:02Z'
             reasonForUse: VOLUME_IN_COURTROOM
             reasonForUseText: Volume In Courtroom
             priority: NON_URGENT
-            outcome: FAILED_TO_SEND
+            notificationStatus: FAILED_TO_SEND
 
     VersionDetail:
       summary: Version 2 of 3, amended and with a change of reason and priority
@@ -1986,7 +1907,7 @@ components:
         previousReasonForUseText: Volume In Courtroom
         previousPriority: NON_URGENT
         sentTo: court-admin@example.org
-        outcome: SENT
+        notificationStatus: SENT
         sentAt: '2026-12-01T11:19:14Z'
         otherSubmissionDays:
           - '2026-11-30'
@@ -2006,13 +1927,6 @@ components:
                     changeType: AMENDED
                     previousText: Fine 150, costs 85, surcharge 60.
         applications: []
-
-    SubmissionLocation:
-      summary: The hearing and day of a submission
-      value:
-        submissionId: 5e440000-0000-4000-8000-000000000051
-        hearingId: 7f1c2a4e-0000-4000-8000-000000000001
-        hearingDay: '2026-12-01'
 
     HearingSendStatusSent:
       summary: Sent; the latest version is 2
@@ -2136,14 +2050,6 @@ components:
         title: Not Found
         status: 404
         code: VERSION_NOT_FOUND
-
-    SubmissionNotFoundProblem:
-      summary: No such submission
-      value:
-        type: about:blank
-        title: Not Found
-        status: 404
-        code: SUBMISSION_NOT_FOUND
 
     NotAcceptableProblem:
       summary: Vendor media type in Accept

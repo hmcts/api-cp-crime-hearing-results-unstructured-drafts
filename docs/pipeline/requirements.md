@@ -27,7 +27,7 @@ Magistrates' legal advisers type free-text results per offence and application f
 | FR-004 | Submit the draft as a new numbered version; validate before accepting; return 201 with Location | Must |
 | FR-005 | List the day's versions, newest first | Must |
 | FR-006 | Return one version as sent, with change labels, "n of total", previous/next and the latest version's number and time | Must |
-| FR-007 | Resolve a submission ID (from an email link) to its hearing and sitting day | Must |
+| FR-007 | Withdrawn: links name the hearing and sitting day, so no lookup is needed | — |
 | FR-008 | Return the send status of a hearing for a sitting day: whether a submitted version includes it, and the outcome | Must |
 | FR-009 | Return the hearings on a court list (courthouse, date, optional room) that failed to send or were not emailed | Must |
 | FR-010 | Use one error shape with stable machine-readable codes and, for 422, every failing field together (shape: open question 16) | Must |
@@ -44,7 +44,6 @@ Base path `/unstructured-drafts`. All bodies `application/json`. All new (no bre
 | POST | `/hearings/{hearingId}/{hearingDay}/submission/versions` | `unstructured-drafts.submit-version` | CPR | FR-004 |
 | GET | `/hearings/{hearingId}/{hearingDay}/submission/versions` | `unstructured-drafts.get-versions` | CPR | FR-005 |
 | GET | `/hearings/{hearingId}/{hearingDay}/submission/versions/{version}` | `unstructured-drafts.get-version` | CPR | FR-006 |
-| GET | `/submissions/{submissionId}` | `unstructured-drafts.get-submission-by-id` | CPR | FR-007 |
 | GET | `/hearings/{hearingId}/{hearingDay}/send-status` | `unstructured-drafts.get-hearing-send-status` | Any user | FR-008 |
 | GET | `/send-status?courtCentreId=&date=&roomId=` | `unstructured-drafts.get-court-list-send-status` | Any user | FR-009 |
 
@@ -62,7 +61,7 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 | `updatedBy`, `submittedBy` | Internal identifier | User UUID only. Names are never stored or returned; the UI looks them up if needed |
 | `sentTo` (admin inbox) | Organisational mailbox | The inbox email address (Q9) |
 | `reasonForUse`, `reasonForUseText` and their `previous...` fields | Operational | Code and wording from reference data |
-| submissionStatus, notificationStatus, priority, outcome, changeType, times, versions | Operational | |
+| submissionStatus, notificationStatus (on the state and each version), priority, outcome (send status), changeType, times, versions | Operational | |
 
 ## Non-functional requirements
 | ID | Category | Requirement | Threshold |
@@ -111,8 +110,8 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 - AC-029: Given the reason for use changed from version 1 to version 2, when GET `.../submission/versions/2`, then 200 with `reasonForUse`, `reasonForUseText`, `previousReasonForUse` and `previousReasonForUseText`; the list returns the reason of each version.
 - AC-020: Given version 9 does not exist, when GET `.../submission/versions/9`, then 404.
 
-### FR-007 — Resolve submission
-- AC-021: Given a known submission ID, when GET `/submissions/{submissionId}`, then 200 with hearingId and hearingDay; unknown → 404.
+### FR-007 — Resolve submission (withdrawn)
+- Withdrawn: the email and Copy link carry the hearing ID and sitting day (`…/send-to-admin/{hearingDay}/versions/{n}`), so the UI selects the day directly. `GET /submissions/{submissionId}` and SUBMISSION_NOT_FOUND are removed.
 
 ### FR-008 — Hearing send status
 - AC-022: Given version 2 for the day lists the hearing and was sent, when GET `.../send-status`, then 200 with `status` SENT, `latestVersion` 2 and `lastReceivedVersion` 2; given no submitted version lists it, then `status` NOT_SUBMITTED with no version fields.
