@@ -55,7 +55,7 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 ### Field data classification
 | Field(s) | Classification | Notes |
 |---|---|---|
-| hearingId, caseId, defendantId (master), offenceId, applicationId, submissionId, userId | Internal identifier | UUIDs |
+| hearingId, caseId, defendantId (the defendant's ID on the case), subjectDefendantId (master defendant ID), offenceId, applicationId, submissionId, userId | Internal identifier | UUIDs |
 | caseUrn | Case data | OFFICIAL-SENSITIVE |
 | defendant `name` | PII | OFFICIAL-SENSITIVE |
 | offence/application `title`, `wording`, `text`, `previousText` | Case data, may contain PII | Free text; never logged |

@@ -978,7 +978,9 @@ components:
         defendantId:
           type: string
           format: uuid
-          description: The master defendant ID
+          description: >-
+            The defendant's ID on the case, as hearing returns it under the case's defendants.
+            Not the master defendant ID.
         name:
           type: string
           readOnly: true
@@ -1065,7 +1067,9 @@ components:
         subjectDefendantId:
           type: string
           format: uuid
-          description: Master defendant ID of the subject
+          description: >-
+            Master defendant ID of the subject. Hearing identifies an application's subject
+            only by master defendant, unlike defendantId on a case.
         linkedCaseIds:
           description: IDs of the cases the application is linked to
           type: array
