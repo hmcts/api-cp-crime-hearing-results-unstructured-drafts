@@ -22,7 +22,7 @@ Magistrates' legal advisers type free-text results per offence and application f
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-001 | Return the submission state for one hearing sitting day: state, draft tree, submission, latest version, last send outcome, rules; with an ETag of the draft version | Must |
-| FR-002 | Replace the day's draft whole (conditional on If-Match), checking it against the court list | Must |
+| FR-002 | Replace the day's draft whole (conditional on If-Match), checking it against the hearing | Must |
 | FR-003 | Discard unsaved changes made while updating, returning to the last version sent | Must |
 | FR-004 | Submit the draft as a new numbered version; validate before accepting; return 201 with Location | Must |
 | FR-005 | List the day's versions, newest first | Must |
@@ -157,7 +157,7 @@ Approved 2026-12-09 (stage 1 gate), with the proposals below accepted.
 5. Submit body carries `draftVersion` (LLD 3.6) as well as If-Match. Proposed: If-Match is authoritative; drop `draftVersion` from the body.
 6. Pagination on versions list and court-list send status: proposed none (bounded collections).
 7. Body for the submit response: LLD gives only Location. Proposed `{ submissionId, version, emailStatus }`: the inbox is looked up before the response (LLD 4.3 step 6), so the user learns of NOT_EMAILED_NO_INBOX at once. On review, `copyLink` was removed from all payloads: the UI builds the link from the hearing ID and submission ID.
-10. Change labels: `changeType` (ADDED, AMENDED, REMOVED, UNCHANGED) is only about the free-text entry on an offence or application. "Added case" (a case brought in from another hearing) is a different thing; proposed: shown from `hearings[].origin` = ADDED, so no new field.
+10. Change labels: `changeType` (ADDED, AMENDED, REMOVED, UNCHANGED) is only about the free-text entry on an offence or application. Cases from other hearings are out of scope, so there is no "Added case" label.
 11. Unnamed codes. (a) Missing number/title on submit is a UI defect, so 400 via the submit schema (offence number and title, application title required; wording optional); no ITEM_DETAILS_REQUIRED. (b) Structure rules as schema (400), no DEFENDANT_REQUIRED: hearings[] min 1; each hearing has at least one case or application; each case has at least one selected defendant; a selected defendant has at least one offence; application offences may be empty. Only minItems is enforced by generated code; `contains`, `anyOf` and `if/then` rules must be checked by the service. Offences are not selectable: every offence of a selected defendant is included, empty text means nothing entered. To check on SIT: application-only hearings, applications with no cloned offences, offences with empty wording.
 12. Court-list send status (`/send-status`): proposed only hearings whose latest version for the day is FAILED_TO_SEND or NOT_EMAILED_NO_INBOX, each with its `outcome`; no pagination (one courthouse, one date). PO to word a "not emailed: no admin inbox" flag (CRA-424 AC5 covers only failed).
 13. Hearing send status (`.../send-status`, renamed from the CPR flag on review): proposed `{ status, latestVersion, lastReceivedVersion }` where `status` is the outcome of the latest version for the day that includes the hearing, or NOT_SUBMITTED; `lastReceivedVersion` is the latest SENT or NOT_EMAILED_NO_INBOX version. PO to word the flag per status.

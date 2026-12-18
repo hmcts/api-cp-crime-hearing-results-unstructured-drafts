@@ -11,7 +11,6 @@ import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.HearingSendStatus;
 import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.ResultApplication;
 import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.ResultCase;
 import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.ResultDefendant;
-import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.ResultHearing;
 import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.ResultOffence;
 import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.RulesProblem;
 import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.SubmissionState;
@@ -42,13 +41,13 @@ class OpenApiObjectsTest {
         assertThat(SubmissionState.class).hasDeclaredFields("hearingId", "hearingDay", "state", "draft",
                 "submission", "latestVersion", "lastSendOutcome", "rules");
         assertThat(Draft.class).hasDeclaredFields("draftVersion", "basedOnVersion", "hasUnsubmittedChanges",
-                "updatedBy", "updatedAt", "reasonForUse", "priority", "announcedTime", "hearings");
+                "updatedBy", "updatedAt", "reasonForUse", "priority", "announcedTime", "cases", "applications");
     }
 
     @Test
     void draft_tree_should_have_expected_fields() {
-        assertThat(DraftContent.class).hasDeclaredFields("reasonForUse", "priority", "announcedTime", "hearings");
-        assertThat(ResultHearing.class).hasDeclaredFields("hearingId", "origin", "cases", "applications");
+        assertThat(DraftContent.class).hasDeclaredFields("reasonForUse", "priority", "announcedTime", "cases",
+                "applications");
         assertThat(ResultCase.class).hasDeclaredFields("caseId", "caseUrn", "canUnselect", "defendants");
         assertThat(ResultDefendant.class).hasDeclaredFields("defendantId", "name", "selected", "canUnselect", "offences");
         assertThat(ResultOffence.class).hasDeclaredFields("offenceId", "number", "title", "wording", "text",
@@ -67,6 +66,13 @@ class OpenApiObjectsTest {
         assertThat(VersionSummary.class).hasDeclaredFields("reasonForUse", "reasonForUseText");
         assertThat(VersionDetail.class).hasDeclaredFields("reasonForUse", "reasonForUseText",
                 "previousReasonForUse", "previousReasonForUseText");
+    }
+
+    @Test
+    void tree_should_have_no_hearing_level() {
+        assertThat(VersionDetail.class).hasDeclaredFields("cases", "applications");
+        assertThat(Arrays.stream(VersionDetail.class.getDeclaredFields()).map(Field::getName))
+                .doesNotContain("hearings");
     }
 
     @Test

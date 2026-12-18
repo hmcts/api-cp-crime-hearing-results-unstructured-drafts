@@ -17,7 +17,7 @@ Nine operations under the context path `/unstructured-drafts`, grouped by what t
 
 The permission name is the one held in usersgroups and is quoted as it is; operation, path and schema names do not refer to the CPR tool.
 
-- **One tree** (`ResultHearing` → `ResultCase` → `ResultDefendant` → `ResultOffence`; `ResultHearing` → `ResultApplication` → `ResultOffence`) for the draft, the save and submit body (`DraftContent`) and the version. Server-only fields are `readOnly` and ignored in requests. An application is resulted through its own `text`, and may have no cloned offences.
+- **One tree** (`cases` → `ResultCase` → `ResultDefendant` → `ResultOffence`; `applications` → `ResultApplication` → `ResultOffence`, held directly on the draft and the version) for the draft, the save and submit body (`DraftContent`) and the version. Server-only fields are `readOnly` and ignored in requests. An application is resulted through its own `text`, and may have no cloned offences.
 - **Users** are referred to by user ID only: `updatedBy` (the last user to save the draft) and `submittedBy` (the user who submitted a version). They are separate because a draft and a version are different records and can be touched by different users.
 - **No links in payloads:** the UI builds the Copy link from the hearing ID and submission ID.
 - **Errors:** RFC 9457 `application/problem+json` with `code` (a documented string). 422 is `RulesProblem` with `code` RULES_FAILED and `errors[]` (code, field, message). 409 is `ConflictProblem` (DRAFT_CHANGED with `updatedBy`/`updatedAt`, or SEND_IN_PROGRESS).
@@ -28,11 +28,10 @@ The permission name is the one held in usersgroups and is quoted as it is; opera
 ## Schema rules and what enforces them
 | Rule | Schema | Generated code enforces? |
 |---|---|---|
-| At least one hearing | `minItems` | Yes |
 | Each case has at least one defendant | `minItems` | Yes |
 | Each case has at least one **selected** defendant | `contains` | No: service must check (400) |
 | Selected defendant has offences; unselected has none | `if/then/else` | No: service must check (400) |
-| Hearing has at least one case or application | `if/then` | No: service must check (400) |
+| Draft has at least one case or application | `if/then` | No: service must check (400) |
 | Offence number and title, application title present | `required` | Yes |
 | Reason for use, priority, announced time, text length | none (422 rules) | Service (422) |
 
@@ -50,7 +49,8 @@ Array and string bounds (`maxItems`, `maxLength`) are generous guards against ma
 9. 401, 406, 500, 502 and 503 on every operation; 415 and 428 where a body or If-Match is taken.
 10. `VersionDetail.otherSubmissionDays`, `comparedWithVersion`, `previousPriority`, `previousAnnouncedTime`.
 11. Reason for use (CRA-485): requests carry the code only, as a string, because the list is held in reference data; submitted versions add the wording, stored when the version is submitted; the draft returns the code only. `previousReasonForUse` and its text are returned on a version when the reason changed. Codes REASON_REQUIRED (save and submit) and REASON_INVALID.
-12. No `copyLink` in any payload; fields with no value are absent (`@JsonInclude(NON_NULL)`).
+12. One hearing per submission: cases from other hearings in the same list are out of scope, so the tree has no hearing level and no `origin`; the hearing is the one in the path.
+13. No `copyLink` in any payload; fields with no value are absent (`@JsonInclude(NON_NULL)`).
 
 ## Template changes
 - `gradle/openapi.gradle`: packages `uk.gov.hmcts.cp.unstructureddrafts.openapi.{api,model}` and `@JsonInclude(NON_NULL)`.
