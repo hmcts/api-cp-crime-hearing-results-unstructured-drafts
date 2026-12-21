@@ -6,50 +6,32 @@ info:
   description: >-
     Lets Magistrates' legal advisers type free-text results for each offence and court
     application on one hearing sitting day, save them as a draft, and send them to the
-    courthouse admin inbox as numbered versions. Admin open a version from the email link
-    and read the submission history. Any user who can open a hearing sees whether results
-    for it were sent to admin, and whether a send failed.
+    courthouse admin inbox as numbered versions.
 
 
-    All paths are relative to the service context path, /unstructured-drafts. The only
-    caller is the hearing UI. This contract is internal to the Common Platform: it is not
-    published to the API catalogue or exposed through API Management.
+    Internal to the Common Platform: the only caller is the hearing UI, and every path is
+    under the service context path, /unstructured-drafts.
 
 
-    Every request carries the CJSCPPUID header (the user), which the gateway sets from the
-    user's session. Hearing is called as that user, so hearing's access rules apply to every
-    operation. The service derives an action name from the method and path (shown on each
-    operation as x-action) and the authorisation rules decide on it (x-permission).
+    Every request carries the CJSCPPUID header (the user). Hearing is called as that user,
+    so its access rules apply. Each operation shows its action (x-action) and the permission
+    it needs (x-permission).
 
 
-    Requests and responses are application/json; errors are RFC 9457 problem details
-    (application/problem+json) with a machine-readable code. A vendor media type
-    (application/vnd.*) is refused: 415 in Content-Type, 406 in Accept. 400 means the
-    request is malformed or breaks this schema, which the UI should never send; 422 means a
-    well-formed request breaks a business rule, and lists every failing rule together.
+    Bodies are application/json; errors are RFC 9457 problem details with a machine-readable
+    code. Vendor media types are refused (415, 406). 400 means a malformed request, which
+    the UI should never send; 422 means a business rule failed, and lists every failure.
 
 
-    The draft for a sitting day is guarded by an ETag of its draft version. The state
-    responses carry it; save, discard and submit must send it back in If-Match.
+    The draft is guarded by an ETag of its draft version: save, discard and submit send it
+    back in If-Match.
 
 
-    Enumerations may gain values in later minor versions. Clients must accept a value they
-    do not recognise and treat it as unknown rather than fail.
+    Enumerations may gain values; clients must accept one they do not recognise.
 
 
-    This API processes personal data under Article 6(1)(e) UK GDPR (public task) and the
-    administration of justice provisions of Schedule 1 Part 2 DPA 2018. Special category
-    data, where present, is processed under Article 9(2)(f) UK GDPR (legal claims) or
-    Article 9(2)(g) (substantial public interest).
-
-
-    Data classification: identifiers are UUIDs (OFFICIAL). caseUrn is a case identifier
-    and defendant name is defendant identity (both OFFICIAL). Offence and application title
-    and wording are case data (OFFICIAL). Result text (text, previousText) is
-    OFFICIAL-SENSITIVE: it is free text typed in court and may contain special category
-    data, such as health information given in sentencing. Users are referred to by user ID
-    only; no user name or email address is returned. sentTo is the courthouse admin inbox,
-    an organisational mailbox.
+    Personal data is processed under Article 6(1)(e) UK GDPR (public task) and Schedule 1
+    Part 2 DPA 2018; special category data under Article 9(2)(f) or 9(2)(g).
   version: 0.0.0
   contact:
     name: HMCTS
@@ -66,7 +48,7 @@ servers:
 
 tags:
   - name: submission
-    description: The submission for one hearing sitting day, its working draft, and resolving a submission from an email link
+    description: The submission for one hearing sitting day and its working draft
   - name: versions
     description: Submit a version and read the submission history
   - name: send-status
@@ -83,16 +65,12 @@ paths:
         - submission
       summary: Load the submission for one sitting day
       description: >-
-        Returns the state of the Send to admin tab for one hearing sitting day: the state,
-        the draft (checked against the court list, with anything no longer listed left out,
-        without writing), the submission, the latest version, the last send outcome and
-        what the user may do. A day with nothing saved returns state NOT_STARTED and an
-        empty draft, never 404. When the hearing no longer sits on the day, a saved entry is
-        returned read only. The ETag is the draft version, "0" before the first save.
-
-        This operation returns OFFICIAL-SENSITIVE data (result text, which may include
-        special category data processed under Article 9(2)(f) or 9(2)(g) UK GDPR). Caller
-        must hold the permission Send results to admin (CPR).
+        The state of the Send to admin tab for one sitting day: the submission status, the
+        draft, the submission ID, the latest version and what the user may do. The draft is
+        checked against the hearing and anything no longer in it is left out, without
+        writing. A day with nothing saved returns NOT_STARTED and an empty draft, never 404.
+        If the hearing no longer sits on the day, a saved entry is returned read only. The
+        ETag is the draft version, "0" before the first save.
       x-action: unstructured-drafts.get-submission
       x-permission: Send results to admin (CPR)
       parameters:
@@ -138,18 +116,13 @@ paths:
         - submission
       summary: Save the whole draft for one sitting day
       description: >-
-        Replaces the day's draft with the tree sent, if If-Match equals the current draft
-        version. The first save for a day checks that the hearing is in a Magistrates' court
-        and sits on that day, and creates the submission. The tree is checked against the
-        court list: anything no longer listed is removed rather than refused, and URNs and
-        names are taken from hearing, not from the request. After the day's first version
-        the case and defendant selection cannot change. The first save after a submit starts
-        a new draft from the latest version. Returns the full state with the new draft
-        version as the ETag.
-
-        This operation returns OFFICIAL-SENSITIVE data (result text, which may include
-        special category data processed under Article 9(2)(f) or 9(2)(g) UK GDPR). Caller
-        must hold the permission Send results to admin (CPR).
+        Replaces the day's draft with the tree sent, if If-Match is the current draft
+        version. The first save checks that the hearing is a Magistrates' hearing sitting on
+        that day, and creates the submission; the first save after a submit starts a new
+        draft from the latest version. Anything no longer in the hearing is removed rather
+        than refused, and URNs and names come from hearing. Defendants can be selected or
+        unselected at any time. Returns the full state, with the new draft version as the
+        ETag.
       x-action: unstructured-drafts.save-draft
       x-permission: Send results to admin (CPR)
       parameters:
@@ -193,18 +166,16 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           description: >-
-            A business rule failed; errors lists every failure. Codes:
-            HEARING_DAY_NOT_FOUND (the session hearing does not sit on hearingDay),
-            NOT_MAGISTRATES_HEARING, CASE_SELECTION_LOCKED (cases or defendants changed
-            after the day's first version), TEXT_TOO_LONG (a result over 10,000
-            characters).
+            A business rule failed; errors lists every failure (codes are explained on
+            RuleError). Codes: HEARING_DAY_NOT_FOUND, NOT_MAGISTRATES_HEARING,
+            REASON_REQUIRED, REASON_INVALID, TEXT_TOO_LONG.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/RulesProblem'
               examples:
-                selectionLocked:
-                  $ref: '#/components/examples/CaseSelectionLockedProblem'
+                reasonRequired:
+                  $ref: '#/components/examples/ReasonRequiredProblem'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
         '500':
@@ -213,26 +184,16 @@ paths:
           $ref: '#/components/responses/DependencyFailed'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-
-  /hearings/{hearingId}/{hearingDay}/submission/draft/changes:
-    parameters:
-      - $ref: '#/components/parameters/HearingId'
-      - $ref: '#/components/parameters/HearingDay'
     delete:
       operationId: discardDraftChanges
       tags:
         - submission
       summary: Discard the changes made while updating
       description: >-
-        Cancel while updating: deletes the draft started after the last submit, if
-        If-Match equals its draft version, and returns the state read only, showing the
-        last version sent. With no such draft it changes nothing and returns the current
-        state. Returns 200 with the state and its new ETag, rather than 204, so the UI can
-        show the restored state without another call.
-
-        This operation returns OFFICIAL-SENSITIVE data (result text, which may include
-        special category data processed under Article 9(2)(f) or 9(2)(g) UK GDPR). Caller
-        must hold the permission Send results to admin (CPR).
+        Cancel while updating: deletes the draft started after the last submit, if If-Match
+        is its draft version, and returns the state showing the last version sent. With no
+        such draft it changes nothing. Returns 200 with the state, not 204, so the UI needs
+        no second call.
       x-action: unstructured-drafts.discard-draft-changes
       x-permission: Send results to admin (CPR)
       parameters:
@@ -281,19 +242,15 @@ paths:
         - versions
       summary: Save and submit the draft as a new version
       description: >-
-        Validates the whole draft and records it as the day's next version, then answers at
-        once with 201 Created: the version is stored as submitted, and can no longer change,
-        before the response is sent. The email to admin is sent in the background, and
-        emailStatus in the body says how it stands. Every rule failure is returned
-        together as 422 and nothing is queued. The tree is checked against the court list
-        (anything no longer listed is removed) and applications whose linked cases or
-        subject defendant are not selected are removed with their offences. Number, title
-        and wording are taken as sent and frozen in the version. The version is compared
-        with the last version of the same day that admin received, and each offence and
-        application is labelled ADDED, AMENDED, REMOVED or UNCHANGED. Version 1 locks the
-        day's case and defendant selection. When the courthouse has no admin inbox the
-        version is still recorded, with emailStatus NOT_EMAILED_NO_INBOX.
-        Submitting again after a failure always creates a new version. Not idempotent.
+        Validates the draft and records it as the day's next version, which can no longer
+        change. Returns 201 at once; the email is sent in the background, and
+        notificationStatus says how it stands (NOT_EMAILED_NO_INBOX when the courthouse has
+        no admin inbox). Rule failures are returned together as 422 and nothing is queued.
+        Anything no longer in the hearing is removed, as are applications whose linked cases
+        or subject defendant are not selected. Number, title and wording are frozen as sent.
+        Each offence and application is labelled ADDED, AMENDED, REMOVED or UNCHANGED
+        against an earlier version of the day; which one has not been decided. Not
+        idempotent: every submit creates a new version.
       x-action: unstructured-drafts.submit-version
       x-permission: Send results to admin (CPR)
       parameters:
@@ -348,12 +305,10 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           description: >-
-            A business rule failed; errors lists every failure. Codes:
-            PRIORITY_REQUIRED, ANNOUNCED_TIME_REQUIRED (Urgent without a time),
-            ANNOUNCED_TIME_INVALID (not a valid 24-hour time), TEXT_TOO_LONG,
-            HEARING_DAY_NOT_FOUND, NOT_MAGISTRATES_HEARING, CASE_SELECTION_LOCKED,
-            NOTHING_TO_SUBMIT (no change since the last version admin received, or nothing
-            left once items no longer listed are removed).
+            A business rule failed; errors lists every failure (codes are explained on
+            RuleError). Codes: REASON_REQUIRED, REASON_INVALID, PRIORITY_REQUIRED,
+            ANNOUNCED_TIME_REQUIRED, ANNOUNCED_TIME_INVALID, TEXT_TOO_LONG,
+            HEARING_DAY_NOT_FOUND, NOT_MAGISTRATES_HEARING, NOTHING_TO_SUBMIT.
           content:
             application/problem+json:
               schema:
@@ -361,6 +316,8 @@ paths:
               examples:
                 rulesFailed:
                   $ref: '#/components/examples/SubmitRulesProblem'
+                reasonRetired:
+                  $ref: '#/components/examples/ReasonInvalidProblem'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
         '500':
@@ -418,13 +375,8 @@ paths:
         - versions
       summary: One version as sent
       description: >-
-        The version as sent, from its stored tree, with its change labels, "version n of
-        total", previous and next, and the latest version's number and time so the UI can
-        show a newer-version banner. Versions never change.
-
-        This operation returns OFFICIAL-SENSITIVE data (result text, which may include
-        special category data processed under Article 9(2)(f) or 9(2)(g) UK GDPR). Caller
-        must hold the permission Send results to admin (CPR).
+        The version as sent, from its stored tree, with its change labels. Versions never
+        change.
       x-action: unstructured-drafts.get-version
       x-permission: Send results to admin (CPR)
       parameters:
@@ -464,56 +416,6 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 
-  /submissions/{submissionId}:
-    parameters:
-      - $ref: '#/components/parameters/SubmissionId'
-    get:
-      operationId: getSubmissionById
-      tags:
-        - submission
-      summary: Resolve a submission to its hearing and sitting day
-      description: >-
-        Resolves the submission ID in an email link to the hearing and sitting day it was
-        made for, so the UI can select that day and open the version.
-      x-action: unstructured-drafts.get-submission-by-id
-      x-permission: Send results to admin (CPR)
-      parameters:
-        - $ref: '#/components/parameters/CjscppuidHeader'
-        - $ref: '#/components/parameters/CppclientcorrelationidHeader'
-      responses:
-        '200':
-          description: The hearing and day of the submission
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SubmissionLocation'
-              examples:
-                location:
-                  $ref: '#/components/examples/SubmissionLocation'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          description: No such submission (SUBMISSION_NOT_FOUND)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/CodedProblem'
-              examples:
-                notFound:
-                  $ref: '#/components/examples/SubmissionNotFoundProblem'
-        '406':
-          $ref: '#/components/responses/NotAcceptable'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '502':
-          $ref: '#/components/responses/DependencyFailed'
-        '503':
-          $ref: '#/components/responses/ServiceUnavailable'
-
   /hearings/{hearingId}/{hearingDay}/send-status:
     parameters:
       - $ref: '#/components/parameters/HearingId'
@@ -524,10 +426,9 @@ paths:
         - send-status
       summary: Whether results for a hearing were sent to admin on a sitting day
       description: >-
-        For the flag on Manage hearing and Enter results. Looks at the submitted versions
-        for that day that include the hearing, whether it is the session hearing or a
-        hearing a case was added from. status is the outcome of the latest such version, or
-        NOT_SUBMITTED when there is none.
+        For the flag on Manage hearing and Enter results. Looks at the hearing's submitted
+        versions for that day. notificationStatus is that of the latest one, and is absent
+        when nothing has been submitted.
       x-action: unstructured-drafts.get-hearing-send-status
       x-permission: Any identified user (hearing access applies)
       parameters:
@@ -567,11 +468,9 @@ paths:
         - send-status
       summary: Send problems for the hearings on a court list
       description: >-
-        For the flags on My hearing list. Takes the list's own keys, reads the hearings on
-        that list from hearing as the user, and returns only those whose latest version for
-        that date is FAILED_TO_SEND or NOT_EMAILED_NO_INBOX. A hearing drops off as soon as
-        a later version for the day is received. Not paged: the list is one courthouse on
-        one date and usually empty.
+        For the flags on My hearing list. Reads the list's hearings from hearing as the
+        user, and returns only those whose latest version for the date is FAILED_TO_SEND or
+        NOT_EMAILED_NO_INBOX. Not paged: one courthouse on one date, usually empty.
       x-action: unstructured-drafts.get-court-list-send-status
       x-permission: Any identified user (hearing access applies)
       parameters:
@@ -660,7 +559,7 @@ components:
       in: path
       name: hearingId
       required: true
-      description: The session hearing the tab was opened from
+      description: The hearing the tab was opened from
       schema:
         type: string
         format: uuid
@@ -685,15 +584,6 @@ components:
         format: int32
         minimum: 1
 
-    SubmissionId:
-      in: path
-      name: submissionId
-      required: true
-      description: The submission for one hearing sitting day
-      schema:
-        type: string
-        format: uuid
-
   headers:
     ETag:
       description: The draft version as a strong entity tag, for example "6"; "0" before the first save
@@ -717,9 +607,8 @@ components:
               $ref: '#/components/examples/InvalidRequestProblem'
     Unauthenticated:
       description: >-
-        The CJSCPPUID header is missing, or is not a user ID (UNAUTHENTICATED). The
-        authorisation filter may refuse such a request before the service sees it, and that
-        answer may carry no code.
+        CJSCPPUID is missing or is not a user ID (UNAUTHENTICATED). The authorisation filter
+        may refuse the request first, with no code.
       content:
         application/problem+json:
           schema:
@@ -729,9 +618,8 @@ components:
               $ref: '#/components/examples/UnauthenticatedProblem'
     Forbidden:
       description: >-
-        The authorisation rule refused the caller (the rule's own answer, which may carry no
-        code), or hearing refused the user (DEPENDENCY_ACCESS_DENIED). Reveals nothing about
-        the hearing.
+        The authorisation rule refused the caller (its answer may carry no code), or hearing
+        refused the user (DEPENDENCY_ACCESS_DENIED). Reveals nothing about the hearing.
       content:
         application/problem+json:
           schema:
@@ -741,10 +629,9 @@ components:
               $ref: '#/components/examples/ForbiddenProblem'
     Conflict:
       description: >-
-        DRAFT_CHANGED: If-Match is not the current draft version, because someone else saved
-        after this user loaded; updatedBy and updatedAt say who and when. The UI reloads.
-        SEND_IN_PROGRESS (submit only): the latest version is still within its 5-minute
-        send window.
+        DRAFT_CHANGED: someone else saved after this user loaded; updatedBy and updatedAt
+        say who and when, and the UI reloads. SEND_IN_PROGRESS (submit only): the latest
+        version is still within its 5-minute send window.
       content:
         application/problem+json:
           schema:
@@ -822,41 +709,27 @@ components:
               $ref: '#/components/examples/HearingUnavailableProblem'
 
   schemas:
-    SubmissionStateCode:
+    SubmissionStatus:
       type: string
       description: >-
-        State of the day's submission. DRAFT while a draft is saved; otherwise the latest
-        version's outcome; NOT_STARTED when nothing is saved for the day.
+        Where the day's submission is. NOT_STARTED: nothing saved for the day. DRAFT: a draft
+        is saved, either before the first submit or while updating after one (basedOnVersion
+        says which). SUBMITTED: no draft, and at least one version has been submitted. The
+        email is reported separately, in the latest version's notificationStatus.
       enum:
         - NOT_STARTED
         - DRAFT
-        - SENDING
-        - SENT
-        - FAILED_TO_SEND
-        - NOT_EMAILED_NO_INBOX
+        - SUBMITTED
 
-    EmailOutcome:
+    NotificationStatus:
       type: string
       description: >-
-        Email outcome of one version. SENDING: within the 5-minute send window. SENT: the
-        email service accepted the email. FAILED_TO_SEND: it failed, or no result arrived
-        within 5 minutes. NOT_EMAILED_NO_INBOX: recorded, but the courthouse has no admin
-        inbox, so no email was sent. Values may be added; clients must accept one they do
-        not recognise.
+        Status of the email to admin for one version. SENDING: within the 5-minute send
+        window. SENT: the email service accepted the email. FAILED_TO_SEND: it failed, or no
+        result arrived within 5 minutes. NOT_EMAILED_NO_INBOX: recorded, but the courthouse
+        has no admin inbox, so no email was sent. Values may be added; clients must accept
+        one they do not recognise.
       enum:
-        - SENDING
-        - SENT
-        - FAILED_TO_SEND
-        - NOT_EMAILED_NO_INBOX
-
-    SendStatusCode:
-      type: string
-      description: >-
-        NOT_SUBMITTED when no submitted version for the day includes the hearing; otherwise
-        the EmailOutcome of the latest one that does. Values may be added; clients must
-        accept one they do not recognise.
-      enum:
-        - NOT_SUBMITTED
         - SENDING
         - SENT
         - FAILED_TO_SEND
@@ -869,6 +742,23 @@ components:
         - URGENT
         - NON_URGENT
 
+    ReasonForUse:
+      type: string
+      description: >-
+        Code of the reason for using the form (CRA-485), for example COMPLEXITY. A string,
+        not an enumeration: the reasons are held in reference data, and the UI reads the
+        list from there.
+      maxLength: 50
+      example: COMPLEXITY
+
+    ReasonForUseText:
+      type: string
+      description: >-
+        Wording of the reason for use. The service takes it from reference data. A version
+        keeps the wording it was submitted with.
+      maxLength: 200
+      example: Complexity
+
     TimeOfDay:
       type: string
       format: HH:mm
@@ -878,31 +768,11 @@ components:
       pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
       example: '10:45'
 
-    Mode:
-      type: string
-      description: >-
-        EDITING before the day's first version; READ_ONLY afterwards; UPDATING while a draft
-        started after a submit is saved
-      enum:
-        - EDITING
-        - READ_ONLY
-        - UPDATING
-
-    HearingOrigin:
-      type: string
-      description: >-
-        HEARING for the session hearing the tab was opened from; ADDED for a hearing a case
-        was added from (same courthouse, room and date). Every case under an ADDED hearing
-        is an added case.
-      enum:
-        - HEARING
-        - ADDED
-
     ChangeType:
       type: string
       description: >-
-        How the result text of an offence or application changed against the version it
-        was compared with (the last version of the same day that admin received)
+        How the result text of an offence or application changed against an earlier
+        version of the same day. Which version it is compared against has not been decided.
       enum:
         - ADDED
         - AMENDED
@@ -930,26 +800,27 @@ components:
           maxLength: 20
         title:
           type: string
-          description: Offence title, as hearing shows it. Case data (OFFICIAL).
+          description: Offence title, as hearing shows it
           maxLength: 1000
         wording:
           type: string
-          description: Offence wording, as hearing shows it. Case data (OFFICIAL); may name people.
+          description: Offence wording, as hearing shows it; may name people
           maxLength: 10000
         text:
           type: string
           description: >-
-            Free-text result typed by the user. OFFICIAL-SENSITIVE: may contain personal data,
-            including special category data. Returned only to holders of the permission
-            Send results to admin (CPR). Over 10,000 characters is refused with 422 TEXT_TOO_LONG; the schema bound only
-            guards against malformed requests.
+            Free-text result typed by the user. May contain personal data, including special
+            category data. Over 10,000 characters is refused with 422 TEXT_TOO_LONG; the schema
+            bound only guards against malformed requests.
           maxLength: 100000
         changeType:
           $ref: '#/components/schemas/ChangeType'
+          readOnly: true
+          description: Set by the service in a version. Ignored in requests.
         previousText:
           type: string
           readOnly: true
-          description: In a version only, for an AMENDED or REMOVED offence; the earlier result text. OFFICIAL-SENSITIVE, as text.
+          description: In a version only, for an AMENDED or REMOVED offence; the earlier result text
           maxLength: 100000
 
     ResultDefendant:
@@ -966,19 +837,17 @@ components:
         defendantId:
           type: string
           format: uuid
-          description: The master defendant ID
+          description: >-
+            The defendant's ID on the case, as hearing returns it under the case's defendants.
+            Not the master defendant ID.
         name:
           type: string
           readOnly: true
-          description: Defendant name from hearing. Defendant identity (OFFICIAL), personal data. Ignored in requests.
+          description: Defendant name from hearing; personal data. Ignored in requests.
           maxLength: 500
         selected:
           description: Whether the defendant is included in the submission
           type: boolean
-        canUnselect:
-          type: boolean
-          readOnly: true
-          description: Whether the user may unselect the defendant. Ignored in requests.
         offences:
           description: The defendant's offences in display order; empty when not selected
           type: array
@@ -1002,8 +871,8 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        A case on a hearing. It has at least one selected defendant. The selection cannot
-        change after the day's first version.
+        A case on the hearing. It has at least one selected defendant. Defendants can be
+        selected or unselected at any time, including after a submit.
       required:
         - caseId
         - defendants
@@ -1015,12 +884,8 @@ components:
         caseUrn:
           type: string
           readOnly: true
-          description: Case URN from hearing. Case identifier (OFFICIAL). Ignored in requests.
+          description: Case URN from hearing. Ignored in requests.
           maxLength: 50
-        canUnselect:
-          type: boolean
-          readOnly: true
-          description: Whether the user may remove the case. Ignored in requests.
         defendants:
           description: Defendants on the case in display order
           type: array
@@ -1040,7 +905,7 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        A court application on a hearing, with its own result text and the offences cloned
+        A court application on the hearing, with its own result text and the offences cloned
         for it (which may be none). It is removed with its offences when its linked cases or
         subject defendant are not selected.
       required:
@@ -1056,12 +921,14 @@ components:
           format: uuid
         title:
           type: string
-          description: Application title, as hearing shows it. Case data (OFFICIAL).
+          description: Application title, as hearing shows it
           maxLength: 1000
         subjectDefendantId:
           type: string
           format: uuid
-          description: Master defendant ID of the subject
+          description: >-
+            Master defendant ID of the subject. Hearing identifies an application's subject
+            only by master defendant, unlike defendantId on a case.
         linkedCaseIds:
           description: IDs of the cases the application is linked to
           type: array
@@ -1072,15 +939,17 @@ components:
         text:
           type: string
           description: >-
-            Free-text result for the application. OFFICIAL-SENSITIVE, as offence text. Over
-            10,000 characters is refused with 422 TEXT_TOO_LONG.
+            Free-text result for the application; may contain personal data, as offence text.
+            Over 10,000 characters is refused with 422 TEXT_TOO_LONG.
           maxLength: 100000
         changeType:
           $ref: '#/components/schemas/ChangeType'
+          readOnly: true
+          description: Set by the service in a version. Ignored in requests.
         previousText:
           type: string
           readOnly: true
-          description: In a version only, for an AMENDED or REMOVED application; the earlier result text. OFFICIAL-SENSITIVE, as text.
+          description: In a version only, for an AMENDED or REMOVED application; the earlier result text
           maxLength: 100000
         offences:
           description: Offences cloned for the application, in display order; may be empty
@@ -1089,34 +958,43 @@ components:
           items:
             $ref: '#/components/schemas/ResultOffence'
 
-    ResultHearing:
+    DraftContent:
       type: object
       additionalProperties: false
       description: >-
-        A hearing in the tree: the session hearing (first) or a hearing a case was added
-        from. It holds at least one case or application. A hearing's cases, applications and
-        offences are keyed by hearingId plus their own ID, because one case can sit under
-        two hearings in the same list. Array order is display order.
+        The whole draft, sent to save and to submit, with at least one case or application.
+        Reason for use, priority and announced time are checked by the service (422), not by
+        the schema. The tree rules that use if/then and contains are not enforced by
+        generated code; the service checks them and answers 400.
       required:
-        - hearingId
-        - origin
         - cases
         - applications
       properties:
-        hearingId:
-          description: Hearing ID
+        reasonForUse:
+          $ref: '#/components/schemas/ReasonForUse'
+          description: >-
+            Required on save and submit (422 REASON_REQUIRED), and valid in reference data
+            today (422 REASON_INVALID), except that a save accepts the reason already saved
+            or the one from the version being updated. Only the code is sent.
+        priority:
+          $ref: '#/components/schemas/Priority'
+        announcedTime:
           type: string
-          format: uuid
-        origin:
-          $ref: '#/components/schemas/HearingOrigin'
+          format: HH:mm
+          description: >-
+            Time the court announced the result, 24-hour HH:mm. Required when priority is
+            URGENT. Checked on submit (422), not by the schema, so a save keeps whatever was
+            entered.
+          maxLength: 5
+          example: '10:45'
         cases:
-          description: Cases on the hearing in display order
+          description: The hearing's cases in display order
           type: array
           maxItems: 500
           items:
             $ref: '#/components/schemas/ResultCase'
         applications:
-          description: Court applications on the hearing in display order
+          description: The hearing's court applications in display order
           type: array
           maxItems: 500
           items:
@@ -1130,48 +1008,17 @@ components:
           applications:
             minItems: 1
 
-    DraftContent:
-      type: object
-      additionalProperties: false
-      description: >-
-        The whole draft, sent to save and to submit. Priority and announced time are checked
-        by the service on submit (422), not by the schema. changeType and previousText are
-        set only in a version and are ignored in requests. The tree rules that use if/then and
-        contains (ResultHearing, ResultCase, ResultDefendant) are not enforced by
-        generated code; the service checks them and answers 400.
-      required:
-        - hearings
-      properties:
-        priority:
-          $ref: '#/components/schemas/Priority'
-        announcedTime:
-          type: string
-          format: HH:mm
-          description: >-
-            Time the court announced the result, 24-hour HH:mm. Required when priority is
-            URGENT (422 ANNOUNCED_TIME_REQUIRED); checked to be a real time (422
-            ANNOUNCED_TIME_INVALID), not whether it is past or future. Not checked by the
-            schema, so a save keeps whatever was entered.
-          maxLength: 5
-          example: '10:45'
-        hearings:
-          description: The hearing tree; the session hearing first
-          type: array
-          minItems: 1
-          maxItems: 50
-          items:
-            $ref: '#/components/schemas/ResultHearing'
-
     Draft:
       type: object
       description: >-
-        The working copy. After a send, until a new save, there is no saved draft: the
-        block is built from the latest version with hasUnsubmittedChanges false. Empty
-        hearings when the day is NOT_STARTED.
+        The working copy. After a send, until a new save, there is no saved draft: the block
+        is built from the latest version with hasUnsubmittedChanges false. No cases or
+        applications when the day is NOT_STARTED.
       required:
         - draftVersion
         - hasUnsubmittedChanges
-        - hearings
+        - cases
+        - applications
       properties:
         draftVersion:
           type: integer
@@ -1194,6 +1041,12 @@ components:
           description: When the draft was last saved
           type: string
           format: date-time
+        reasonForUse:
+          $ref: '#/components/schemas/ReasonForUse'
+          description: >-
+            Code as last saved; absent when NOT_STARTED. The wording is not returned: the UI
+            takes it from reference data or from latestVersion. A code in neither has been
+            retired, and the user must choose another before submitting.
         priority:
           $ref: '#/components/schemas/Priority'
         announcedTime:
@@ -1204,41 +1057,30 @@ components:
           format: HH:mm
           maxLength: 5
           example: '10:45'
-        hearings:
-          description: The hearing tree; the session hearing first
+        cases:
+          description: The hearing's cases in display order
           type: array
-          maxItems: 50
+          maxItems: 500
           items:
-            $ref: '#/components/schemas/ResultHearing'
-
-    Submission:
-      type: object
-      description: The submission for the day, created by the first save
-      required:
-        - submissionId
-        - caseSelectionLocked
-      properties:
-        submissionId:
-          description: Stable ID of the submission for the hearing and sitting day; used in links
-          type: string
-          format: uuid
-        currentVersion:
-          type: integer
-          format: int32
-          minimum: 1
-          description: The latest version number; absent before the first submit
-        caseSelectionLocked:
-          type: boolean
-          description: True once version 1 is submitted
+            $ref: '#/components/schemas/ResultCase'
+        applications:
+          description: The hearing's court applications in display order
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/ResultApplication'
 
     VersionSummary:
       type: object
+      description: One submitted version, without its content
       required:
         - version
         - submittedBy
         - submittedAt
+        - reasonForUse
+        - reasonForUseText
         - priority
-        - outcome
+        - notificationStatus
       properties:
         version:
           description: Version number, from 1 for each sitting day
@@ -1253,53 +1095,36 @@ components:
           description: When the version was submitted
           type: string
           format: date-time
+        reasonForUse:
+          $ref: '#/components/schemas/ReasonForUse'
+        reasonForUseText:
+          $ref: '#/components/schemas/ReasonForUseText'
         priority:
           $ref: '#/components/schemas/Priority'
-        outcome:
-          $ref: '#/components/schemas/EmailOutcome'
-
-    LastSendOutcome:
-      type: object
-      required:
-        - version
-        - outcome
-      properties:
-        version:
-          description: The version the outcome is for
-          type: integer
-          format: int32
-          minimum: 1
-        outcome:
-          $ref: '#/components/schemas/EmailOutcome'
+        notificationStatus:
+          $ref: '#/components/schemas/NotificationStatus'
         sentAt:
+          description: When the email was sent, when notificationStatus is SENT
           type: string
           format: date-time
-          description: When the outcome is SENT
         failedAt:
+          description: When the send failed, when notificationStatus is FAILED_TO_SEND
           type: string
           format: date-time
-          description: When the outcome is FAILED_TO_SEND
 
     Rules:
       type: object
-      description: What the user may do now
+      description: What the user may do now, as the service decides it
       required:
-        - mode
         - canEdit
         - canUpdate
-        - canChangeCaseSelection
         - canSubmit
       properties:
-        mode:
-          $ref: '#/components/schemas/Mode'
         canEdit:
           description: Whether the user may edit the draft now
           type: boolean
         canUpdate:
           description: Whether the user may start an update after a send
-          type: boolean
-        canChangeCaseSelection:
-          description: Whether cases and defendants may still be selected or unselected
           type: boolean
         canSubmit:
           description: Whether the user may submit now
@@ -1310,7 +1135,7 @@ components:
       required:
         - hearingId
         - hearingDay
-        - state
+        - submissionStatus
         - draft
         - rules
       properties:
@@ -1322,16 +1147,22 @@ components:
           description: The sitting day
           type: string
           format: date
-        state:
-          $ref: '#/components/schemas/SubmissionStateCode'
+        submissionId:
+          description: >-
+            Stable ID of the submission for the hearing and sitting day, created by the first
+            save; absent before it
+          type: string
+          format: uuid
+        submissionStatus:
+          $ref: '#/components/schemas/SubmissionStatus'
         draft:
           $ref: '#/components/schemas/Draft'
-        submission:
-          $ref: '#/components/schemas/Submission'
         latestVersion:
+          description: >-
+            The day's latest version, with the status of its email in notificationStatus;
+            absent before the first submit. It is returned whatever the submissionStatus, so
+            a failed or sending email still shows while a draft is being updated.
           $ref: '#/components/schemas/VersionSummary'
-        lastSendOutcome:
-          $ref: '#/components/schemas/LastSendOutcome'
         rules:
           $ref: '#/components/schemas/Rules'
 
@@ -1340,7 +1171,7 @@ components:
       required:
         - submissionId
         - version
-        - emailStatus
+        - notificationStatus
       properties:
         submissionId:
           description: Stable ID of the submission for the hearing and sitting day
@@ -1351,8 +1182,8 @@ components:
           type: integer
           format: int32
           minimum: 1
-        emailStatus:
-          $ref: '#/components/schemas/EmailOutcome'
+        notificationStatus:
+          $ref: '#/components/schemas/NotificationStatus'
 
     VersionList:
       type: object
@@ -1380,152 +1211,97 @@ components:
           items:
             $ref: '#/components/schemas/VersionSummary'
 
-    LatestVersionRef:
+    PreviousValues:
       type: object
-      description: The day's latest version, for the newer-version banner
-      required:
-        - version
-        - submittedAt
+      description: >-
+        Values this version changed, as they were in the version it was compared against.
+        Each is present only when it changed.
       properties:
-        version:
-          description: Number of the latest version for the day
-          type: integer
-          format: int32
-          minimum: 1
-        submittedAt:
-          description: When the latest version was submitted
-          type: string
-          format: date-time
-
-    VersionDetail:
-      type: object
-      required:
-        - hearingId
-        - hearingDay
-        - submissionId
-        - version
-        - totalVersions
-        - latestVersion
-        - submittedBy
-        - submittedAt
-        - priority
-        - outcome
-        - hearings
-      properties:
-        hearingId:
-          description: The session hearing the submission was made from
-          type: string
-          format: uuid
-        hearingDay:
-          description: The sitting day
-          type: string
-          format: date
-        submissionId:
-          description: Stable ID of the submission for the hearing and sitting day
-          type: string
-          format: uuid
-        version:
-          description: This version number
-          type: integer
-          format: int32
-          minimum: 1
-        totalVersions:
-          description: Number of versions for the day
-          type: integer
-          format: int32
-          minimum: 1
-        previousVersion:
-          type: integer
-          format: int32
-          minimum: 1
-          description: Absent for version 1
-        nextVersion:
-          type: integer
-          format: int32
-          minimum: 2
-          description: Absent for the latest version
-        latestVersion:
-          $ref: '#/components/schemas/LatestVersionRef'
-        comparedWithVersion:
-          type: integer
-          format: int32
-          minimum: 1
-          description: The version the change labels were worked out against; absent for the day's first version
-        submittedBy:
-          type: string
-          format: uuid
-          description: User ID of the submitter
-        submittedAt:
-          description: When this version was submitted
-          type: string
-          format: date-time
+        reasonForUse:
+          description: Code of the earlier reason for use; compared by code
+          $ref: '#/components/schemas/ReasonForUse'
+        reasonForUseText:
+          description: Wording of the earlier reason for use, as it was submitted; present with the code
+          $ref: '#/components/schemas/ReasonForUseText'
         priority:
           $ref: '#/components/schemas/Priority'
         announcedTime:
           $ref: '#/components/schemas/TimeOfDay'
-          description: Time the court announced the result, as submitted
-        previousPriority:
-          $ref: '#/components/schemas/Priority'
-        previousAnnouncedTime:
-          $ref: '#/components/schemas/TimeOfDay'
-          description: >-
-            The announced time in comparedWithVersion; present when the announced time
-            changed against comparedWithVersion
-        sentTo:
-          type: string
-          format: email
-          maxLength: 320
-          description: The courthouse admin inbox (an organisational mailbox); absent when NOT_EMAILED_NO_INBOX
-        outcome:
-          $ref: '#/components/schemas/EmailOutcome'
-        sentAt:
-          description: When the email was sent, when the outcome is SENT
-          type: string
-          format: date-time
-        failedAt:
-          description: When the send failed, when the outcome is FAILED_TO_SEND
-          type: string
-          format: date-time
-        otherSubmissionDays:
-          type: array
-          description: Other sitting days of the hearing that have their own submissions
-          maxItems: 366
-          items:
-            type: string
-            format: date
-        hearings:
-          type: array
-          description: The tree as sent, with change labels
-          maxItems: 50
-          items:
-            $ref: '#/components/schemas/ResultHearing'
 
-    SubmissionLocation:
-      type: object
-      required:
-        - submissionId
-        - hearingId
-        - hearingDay
-      properties:
-        submissionId:
-          description: The submission ID that was resolved
-          type: string
-          format: uuid
-        hearingId:
-          type: string
-          format: uuid
-          description: The session hearing the submission was made from
-        hearingDay:
-          description: The sitting day of the submission
-          type: string
-          format: date
+    VersionDetail:
+      description: >-
+        One version as sent: its summary and its content. Versions are numbered from 1 to
+        totalVersions, so the previous and next versions follow from version, and a newer
+        version exists when version is less than totalVersions.
+      allOf:
+        - $ref: '#/components/schemas/VersionSummary'
+        - type: object
+          required:
+            - hearingId
+            - hearingDay
+            - submissionId
+            - totalVersions
+            - latestSubmittedAt
+            - cases
+            - applications
+          properties:
+            hearingId:
+              description: The hearing the submission was made from
+              type: string
+              format: uuid
+            hearingDay:
+              description: The sitting day
+              type: string
+              format: date
+            submissionId:
+              description: Stable ID of the submission for the hearing and sitting day
+              type: string
+              format: uuid
+            totalVersions:
+              description: Number of versions for the day, which is also the latest version number
+              type: integer
+              format: int32
+              minimum: 1
+            latestSubmittedAt:
+              description: When the day's latest version was submitted, for the newer-version banner
+              type: string
+              format: date-time
+            announcedTime:
+              description: Time the court announced the result, as submitted
+              $ref: '#/components/schemas/TimeOfDay'
+            previous:
+              description: Absent when none of these values changed
+              $ref: '#/components/schemas/PreviousValues'
+            sentTo:
+              type: string
+              format: email
+              maxLength: 320
+              description: The courthouse admin inbox (an organisational mailbox); absent when NOT_EMAILED_NO_INBOX
+            otherSubmissionDays:
+              type: array
+              description: Other sitting days of the hearing that have their own submissions
+              maxItems: 366
+              items:
+                type: string
+                format: date
+            cases:
+              description: The hearing's cases as sent, with change labels, in display order
+              type: array
+              maxItems: 500
+              items:
+                $ref: '#/components/schemas/ResultCase'
+            applications:
+              description: The hearing's court applications as sent, with change labels, in display order
+              type: array
+              maxItems: 500
+              items:
+                $ref: '#/components/schemas/ResultApplication'
 
     HearingSendStatus:
       type: object
       required:
         - hearingId
         - hearingDay
-        - status
       properties:
         hearingId:
           description: The hearing asked about
@@ -1535,46 +1311,44 @@ components:
           description: The sitting day asked about
           type: string
           format: date
-        status:
-          $ref: '#/components/schemas/SendStatusCode'
+        notificationStatus:
+          description: >-
+            Status of the email for the day's latest version; absent when nothing has been
+            submitted for the day
+          $ref: '#/components/schemas/NotificationStatus'
         latestVersion:
           type: integer
           format: int32
           minimum: 1
-          description: The latest version for the day that includes the hearing; absent when NOT_SUBMITTED
+          description: The latest version for the day; absent when nothing has been submitted
         lastReceivedVersion:
           type: integer
           format: int32
           minimum: 1
           description: >-
-            The latest such version admin received (SENT or NOT_EMAILED_NO_INBOX); absent
-            when there is none. Lets the UI say results were sent even when a later version
+            The latest version admin received (SENT or NOT_EMAILED_NO_INBOX); absent when
+            there is none. Lets the UI say results were sent even when a later version
             failed.
 
     CourtListSendStatusEntry:
       type: object
       required:
         - hearingId
-        - submissionId
         - version
-        - outcome
+        - notificationStatus
         - submittedAt
       properties:
         hearingId:
           type: string
           format: uuid
           description: The hearing the submission was sent from
-        submissionId:
-          description: Stable ID of the submission, for building the link
-          type: string
-          format: uuid
         version:
           description: The latest version for the date
           type: integer
           format: int32
           minimum: 1
-        outcome:
-          $ref: '#/components/schemas/EmailOutcome'
+        notificationStatus:
+          $ref: '#/components/schemas/NotificationStatus'
         submittedAt:
           description: When that version was submitted
           type: string
@@ -1582,7 +1356,7 @@ components:
         failedAt:
           type: string
           format: date-time
-          description: When the outcome is FAILED_TO_SEND
+          description: When notificationStatus is FAILED_TO_SEND
 
     CourtListSendStatus:
       type: object
@@ -1613,9 +1387,8 @@ components:
     Problem:
       type: object
       description: >-
-        RFC 9457 problem details. Every problem the service generates carries code. Only the
-        authorisation filter's own refusals (a 401 without CJSCPPUID and the rule's 403) may
-        carry no code.
+        RFC 9457 problem details. Every problem the service generates carries code; only the
+        authorisation filter's own 401 and 403 may not.
       properties:
         type:
           description: URI reference identifying the problem type; about:blank for the generic types
@@ -1645,7 +1418,7 @@ components:
           description: >-
             Machine-readable code; each response says which codes it carries. A string, not
             a closed list: codes may be added. INVALID_REQUEST (400); UNAUTHENTICATED (401);
-            DEPENDENCY_ACCESS_DENIED (403); VERSION_NOT_FOUND, SUBMISSION_NOT_FOUND (404);
+            DEPENDENCY_ACCESS_DENIED (403); VERSION_NOT_FOUND (404);
             NOT_ACCEPTABLE (406); DRAFT_CHANGED, SEND_IN_PROGRESS (409);
             UNSUPPORTED_MEDIA_TYPE (415); RULES_FAILED (422, see errors);
             PRECONDITION_REQUIRED (428); INTERNAL_ERROR (500); DEPENDENCY_FAILED (502);
@@ -1670,16 +1443,21 @@ components:
           type: string
           maxLength: 100
           description: >-
-            PRIORITY_REQUIRED, ANNOUNCED_TIME_REQUIRED, ANNOUNCED_TIME_INVALID,
-            TEXT_TOO_LONG, HEARING_DAY_NOT_FOUND, CASE_SELECTION_LOCKED, NOTHING_TO_SUBMIT,
-            NOT_MAGISTRATES_HEARING. A string: codes may be added.
+            REASON_REQUIRED (no reason for use); REASON_INVALID (not valid in reference data
+            today; a save accepts the reason already saved); PRIORITY_REQUIRED;
+            ANNOUNCED_TIME_REQUIRED (Urgent without a time); ANNOUNCED_TIME_INVALID (not a
+            24-hour time); TEXT_TOO_LONG (a result over 10,000 characters);
+            HEARING_DAY_NOT_FOUND (the hearing does not sit on hearingDay);
+            NOT_MAGISTRATES_HEARING; NOTHING_TO_SUBMIT (nothing left once items no longer
+            in the hearing are removed, or no change against the version it would be
+            compared against, which has not been decided). A string: codes may be added.
         field:
           type: string
           maxLength: 500
           description: >-
             Path to the field in the request body, for example announcedTime or
-            hearings[0].cases[1].defendants[0].offences[2].text; absent when the rule is not
-            about one field
+            cases[1].defendants[0].offences[2].text; absent when the rule is not about one
+            field
         message:
           type: string
           maxLength: 500
@@ -1720,87 +1498,71 @@ components:
 
   examples:
     SubmissionStateSent:
-      summary: Sent, version 2, with an application and a case added from another hearing
+      summary: Sent, version 2, with two cases and an application
       value:
         hearingId: 7f1c2a4e-0000-4000-8000-000000000001
         hearingDay: '2026-12-01'
-        state: SENT
+        submissionId: 5e440000-0000-4000-8000-000000000051
+        submissionStatus: SUBMITTED
         draft:
           draftVersion: 6
           basedOnVersion: 2
           hasUnsubmittedChanges: false
           updatedBy: 9a2e0000-0000-4000-8000-000000000061
           updatedAt: '2026-12-01T11:18:52Z'
+          reasonForUse: COMPLEXITY
           priority: URGENT
           announcedTime: '10:45'
-          hearings:
-            - hearingId: 7f1c2a4e-0000-4000-8000-000000000001
-              origin: HEARING
-              cases:
-                - caseId: c0010000-0000-4000-8000-000000000011
-                  caseUrn: ZZ00000001
-                  canUnselect: false
-                  defendants:
-                    - defendantId: d0010000-0000-4000-8000-000000000021
-                      name: Sam SAMPLE
-                      selected: true
-                      canUnselect: false
-                      offences:
-                        - offenceId: 0ff00000-0000-4000-8000-000000000031
-                          number: '1'
-                          title: Theft from a shop
-                          wording: On a date at a place stole goods to a value belonging to a shop
-                          text: Fine 200, costs 85, surcharge 80.
-              applications:
-                - applicationId: a0010000-0000-4000-8000-000000000041
-                  title: Breach of a community order (commission of further offence)
-                  subjectDefendantId: d0010000-0000-4000-8000-000000000021
-                  linkedCaseIds:
-                    - c0010000-0000-4000-8000-000000000011
-                  text: Order revoked, re-sentenced on the original offence.
+          cases:
+            - caseId: c0010000-0000-4000-8000-000000000011
+              caseUrn: ZZ00000001
+              defendants:
+                - defendantId: d0010000-0000-4000-8000-000000000021
+                  name: Sam SAMPLE
+                  selected: true
                   offences:
-                    - offenceId: 0ff00000-0000-4000-8000-000000000033
+                    - offenceId: 0ff00000-0000-4000-8000-000000000031
                       number: '1'
-                      title: Criminal damage
-                      wording: On a date at a place damaged property belonging to another
-                      text: Fine 100.
-            - hearingId: 3b9d5c10-0000-4000-8000-000000000002
-              origin: ADDED
-              cases:
-                - caseId: c0020000-0000-4000-8000-000000000012
-                  caseUrn: ZZ00000002
-                  canUnselect: false
-                  defendants:
-                    - defendantId: d0020000-0000-4000-8000-000000000022
-                      name: Jo EXAMPLE
-                      selected: true
-                      canUnselect: false
-                      offences:
-                        - offenceId: 0ff00000-0000-4000-8000-000000000032
-                          number: '1'
-                          title: Common assault
-                          wording: On a date at a place assaulted another person
-                          text: Conditional discharge, 12 months.
-              applications: []
-        submission:
-          submissionId: 5e440000-0000-4000-8000-000000000051
-          currentVersion: 2
-          caseSelectionLocked: true
+                      title: Theft from a shop
+                      wording: On a date at a place stole goods to a value belonging to a shop
+                      text: Fine 200, costs 85, surcharge 80.
+            - caseId: c0020000-0000-4000-8000-000000000012
+              caseUrn: ZZ00000002
+              defendants:
+                - defendantId: d0020000-0000-4000-8000-000000000022
+                  name: Jo EXAMPLE
+                  selected: true
+                  offences:
+                    - offenceId: 0ff00000-0000-4000-8000-000000000032
+                      number: '1'
+                      title: Common assault
+                      wording: On a date at a place assaulted another person
+                      text: Conditional discharge, 12 months.
+          applications:
+            - applicationId: a0010000-0000-4000-8000-000000000041
+              title: Breach of a community order (commission of further offence)
+              subjectDefendantId: 3d000000-0000-4000-8000-000000000081
+              linkedCaseIds:
+                - c0010000-0000-4000-8000-000000000011
+              text: Order revoked, re-sentenced on the original offence.
+              offences:
+                - offenceId: 0ff00000-0000-4000-8000-000000000033
+                  number: '1'
+                  title: Criminal damage
+                  wording: On a date at a place damaged property belonging to another
+                  text: Fine 100.
         latestVersion:
           version: 2
           submittedBy: 9a2e0000-0000-4000-8000-000000000061
           submittedAt: '2026-12-01T11:19:10Z'
+          reasonForUse: COMPLEXITY
+          reasonForUseText: Complexity
           priority: URGENT
-          outcome: SENT
-        lastSendOutcome:
-          version: 2
-          outcome: SENT
+          notificationStatus: SENT
           sentAt: '2026-12-01T11:19:14Z'
         rules:
-          mode: READ_ONLY
           canEdit: false
           canUpdate: true
-          canChangeCaseSelection: false
           canSubmit: false
 
     SubmissionStateNotStarted:
@@ -1808,125 +1570,108 @@ components:
       value:
         hearingId: 7f1c2a4e-0000-4000-8000-000000000001
         hearingDay: '2026-12-02'
-        state: NOT_STARTED
+        submissionStatus: NOT_STARTED
         draft:
           draftVersion: 0
           hasUnsubmittedChanges: false
-          hearings: []
+          cases: []
+          applications: []
         rules:
-          mode: EDITING
           canEdit: true
           canUpdate: false
-          canChangeCaseSelection: true
-          canSubmit: true
+          canSubmit: false
 
     SubmissionStateDraft:
       summary: First save of a day
       value:
         hearingId: 7f1c2a4e-0000-4000-8000-000000000001
         hearingDay: '2026-12-02'
-        state: DRAFT
+        submissionId: 5e440000-0000-4000-8000-000000000052
+        submissionStatus: DRAFT
         draft:
           draftVersion: 1
           hasUnsubmittedChanges: true
           updatedBy: 9a2e0000-0000-4000-8000-000000000061
           updatedAt: '2026-12-02T10:05:00Z'
+          reasonForUse: COMPLEXITY
           priority: NON_URGENT
-          hearings:
-            - hearingId: 7f1c2a4e-0000-4000-8000-000000000001
-              origin: HEARING
-              cases:
-                - caseId: c0010000-0000-4000-8000-000000000011
-                  caseUrn: ZZ00000001
-                  canUnselect: false
-                  defendants:
-                    - defendantId: d0010000-0000-4000-8000-000000000021
-                      name: Sam SAMPLE
-                      selected: true
-                      canUnselect: false
-                      offences:
-                        - offenceId: 0ff00000-0000-4000-8000-000000000031
-                          number: '1'
-                          title: Theft from a shop
-                          text: Adjourned for reports.
-              applications: []
-        submission:
-          submissionId: 5e440000-0000-4000-8000-000000000052
-          caseSelectionLocked: false
+          cases:
+            - caseId: c0010000-0000-4000-8000-000000000011
+              caseUrn: ZZ00000001
+              defendants:
+                - defendantId: d0010000-0000-4000-8000-000000000021
+                  name: Sam SAMPLE
+                  selected: true
+                  offences:
+                    - offenceId: 0ff00000-0000-4000-8000-000000000031
+                      number: '1'
+                      title: Theft from a shop
+                      text: Adjourned for reports.
+          applications: []
         rules:
-          mode: EDITING
           canEdit: true
           canUpdate: false
-          canChangeCaseSelection: true
           canSubmit: true
 
     SaveDraftRequest:
       summary: Save a draft with one case
       value:
+        reasonForUse: COMPLEXITY
         priority: NON_URGENT
-        hearings:
-          - hearingId: 7f1c2a4e-0000-4000-8000-000000000001
-            origin: HEARING
-            cases:
-              - caseId: c0010000-0000-4000-8000-000000000011
-                defendants:
-                  - defendantId: d0010000-0000-4000-8000-000000000021
-                    selected: true
-                    offences:
-                      - offenceId: 0ff00000-0000-4000-8000-000000000031
-                        number: '1'
-                        title: Theft from a shop
-                        text: Adjourned for reports.
-            applications: []
+        cases:
+          - caseId: c0010000-0000-4000-8000-000000000011
+            defendants:
+              - defendantId: d0010000-0000-4000-8000-000000000021
+                selected: true
+                offences:
+                  - offenceId: 0ff00000-0000-4000-8000-000000000031
+                    number: '1'
+                    title: Theft from a shop
+                    text: Adjourned for reports.
+        applications: []
 
     SubmitVersionRequest:
-      summary: Submit an urgent version with an added case
+      summary: Submit an urgent version with two cases
       value:
+        reasonForUse: COMPLEXITY
         priority: URGENT
         announcedTime: '10:45'
-        hearings:
-          - hearingId: 7f1c2a4e-0000-4000-8000-000000000001
-            origin: HEARING
-            cases:
-              - caseId: c0010000-0000-4000-8000-000000000011
-                defendants:
-                  - defendantId: d0010000-0000-4000-8000-000000000021
-                    selected: true
-                    offences:
-                      - offenceId: 0ff00000-0000-4000-8000-000000000031
-                        number: '1'
-                        title: Theft from a shop
-                        wording: On a date at a place stole goods to a value belonging to a shop
-                        text: Fine 200, costs 85, surcharge 80.
-            applications: []
-          - hearingId: 3b9d5c10-0000-4000-8000-000000000002
-            origin: ADDED
-            cases:
-              - caseId: c0020000-0000-4000-8000-000000000012
-                defendants:
-                  - defendantId: d0020000-0000-4000-8000-000000000022
-                    selected: true
-                    offences:
-                      - offenceId: 0ff00000-0000-4000-8000-000000000032
-                        number: '1'
-                        title: Common assault
-                        wording: On a date at a place assaulted another person
-                        text: Conditional discharge, 12 months.
-            applications: []
+        cases:
+          - caseId: c0010000-0000-4000-8000-000000000011
+            defendants:
+              - defendantId: d0010000-0000-4000-8000-000000000021
+                selected: true
+                offences:
+                  - offenceId: 0ff00000-0000-4000-8000-000000000031
+                    number: '1'
+                    title: Theft from a shop
+                    wording: On a date at a place stole goods to a value belonging to a shop
+                    text: Fine 200, costs 85, surcharge 80.
+          - caseId: c0020000-0000-4000-8000-000000000012
+            defendants:
+              - defendantId: d0020000-0000-4000-8000-000000000022
+                selected: true
+                offences:
+                  - offenceId: 0ff00000-0000-4000-8000-000000000032
+                    number: '1'
+                    title: Common assault
+                    wording: On a date at a place assaulted another person
+                    text: Conditional discharge, 12 months.
+        applications: []
 
     VersionCreatedSending:
       summary: Created, email queued
       value:
         submissionId: 5e440000-0000-4000-8000-000000000051
         version: 2
-        emailStatus: SENDING
+        notificationStatus: SENDING
 
     VersionCreatedNoInbox:
       summary: Created, courthouse has no admin inbox
       value:
         submissionId: 5e440000-0000-4000-8000-000000000051
         version: 2
-        emailStatus: NOT_EMAILED_NO_INBOX
+        notificationStatus: NOT_EMAILED_NO_INBOX
 
     VersionList:
       summary: Two versions, the first failed
@@ -1938,80 +1683,75 @@ components:
           - version: 2
             submittedBy: 9a2e0000-0000-4000-8000-000000000061
             submittedAt: '2026-12-01T11:19:10Z'
+            reasonForUse: COMPLEXITY
+            reasonForUseText: Complexity
             priority: URGENT
-            outcome: SENT
+            notificationStatus: SENT
+            sentAt: '2026-12-01T11:19:14Z'
           - version: 1
             submittedBy: 9a2e0000-0000-4000-8000-000000000062
             submittedAt: '2026-12-01T10:50:02Z'
+            reasonForUse: VOLUME_IN_COURTROOM
+            reasonForUseText: Volume In Courtroom
             priority: NON_URGENT
-            outcome: FAILED_TO_SEND
+            notificationStatus: FAILED_TO_SEND
+            failedAt: '2026-12-01T10:55:02Z'
 
     VersionDetail:
-      summary: Version 2 of 3, amended and with a priority change
+      summary: Version 2 of 3, amended and with a change of reason and priority
       value:
-        hearingId: 7f1c2a4e-0000-4000-8000-000000000001
-        hearingDay: '2026-12-01'
-        submissionId: 5e440000-0000-4000-8000-000000000051
         version: 2
-        totalVersions: 3
-        previousVersion: 1
-        nextVersion: 3
-        latestVersion:
-          version: 3
-          submittedAt: '2026-12-01T12:02:40Z'
-        comparedWithVersion: 1
         submittedBy: 9a2e0000-0000-4000-8000-000000000061
-        submittedAt: '2026-12-01T11:19:10Z'
+        submittedAt: '2026-12-03T11:19:10Z'
+        reasonForUse: COMPLEXITY
+        reasonForUseText: Complexity
         priority: URGENT
-        announcedTime: '10:45'
-        previousPriority: NON_URGENT
-        sentTo: court-admin@example.org
-        outcome: SENT
-        sentAt: '2026-12-01T11:19:14Z'
-        otherSubmissionDays:
-          - '2026-11-30'
-        hearings:
-          - hearingId: 7f1c2a4e-0000-4000-8000-000000000001
-            origin: HEARING
-            cases:
-              - caseId: c0010000-0000-4000-8000-000000000011
-                caseUrn: ZZ00000001
-                defendants:
-                  - defendantId: d0010000-0000-4000-8000-000000000021
-                    name: Sam SAMPLE
-                    selected: true
-                    offences:
-                      - offenceId: 0ff00000-0000-4000-8000-000000000031
-                        number: '1'
-                        title: Theft from a shop
-                        wording: On a date at a place stole goods to a value belonging to a shop
-                        text: Fine 200, costs 85, surcharge 80.
-                        changeType: AMENDED
-                        previousText: Fine 150, costs 85, surcharge 60.
-            applications: []
-
-    SubmissionLocation:
-      summary: The hearing and day of a submission
-      value:
-        submissionId: 5e440000-0000-4000-8000-000000000051
+        notificationStatus: SENT
+        sentAt: '2026-12-03T11:19:14Z'
         hearingId: 7f1c2a4e-0000-4000-8000-000000000001
-        hearingDay: '2026-12-01'
+        hearingDay: '2026-12-03'
+        submissionId: 5e440000-0000-4000-8000-000000000053
+        totalVersions: 3
+        latestSubmittedAt: '2026-12-03T12:02:40Z'
+        announcedTime: '10:45'
+        previous:
+          reasonForUse: VOLUME_IN_COURTROOM
+          reasonForUseText: Volume In Courtroom
+          priority: NON_URGENT
+        sentTo: court-admin@example.org
+        otherSubmissionDays:
+          - '2026-12-01'
+        cases:
+          - caseId: c0010000-0000-4000-8000-000000000011
+            caseUrn: ZZ00000001
+            defendants:
+              - defendantId: d0010000-0000-4000-8000-000000000021
+                name: Sam SAMPLE
+                selected: true
+                offences:
+                  - offenceId: 0ff00000-0000-4000-8000-000000000031
+                    number: '1'
+                    title: Theft from a shop
+                    wording: On a date at a place stole goods to a value belonging to a shop
+                    text: Fine 200, costs 85, surcharge 80.
+                    changeType: AMENDED
+                    previousText: Fine 150, costs 85, surcharge 60.
+        applications: []
 
     HearingSendStatusSent:
       summary: Sent; the latest version is 2
       value:
-        hearingId: 3b9d5c10-0000-4000-8000-000000000002
+        hearingId: 7f1c2a4e-0000-4000-8000-000000000001
         hearingDay: '2026-12-01'
-        status: SENT
+        notificationStatus: SENT
         latestVersion: 2
         lastReceivedVersion: 2
 
     HearingSendStatusNotSubmitted:
-      summary: Nothing submitted that includes the hearing
+      summary: Nothing submitted for the day
       value:
         hearingId: 7f1c2a4e-0000-4000-8000-000000000001
         hearingDay: '2026-12-02'
-        status: NOT_SUBMITTED
 
     CourtListSendStatus:
       summary: One hearing on the list failed to send
@@ -2020,9 +1760,8 @@ components:
         date: '2026-12-01'
         hearings:
           - hearingId: 7f1c2a4e-0000-4000-8000-000000000001
-            submissionId: 5e440000-0000-4000-8000-000000000051
             version: 1
-            outcome: FAILED_TO_SEND
+            notificationStatus: FAILED_TO_SEND
             submittedAt: '2026-12-01T10:50:02Z'
             failedAt: '2026-12-01T10:55:02Z'
 
@@ -2039,11 +1778,11 @@ components:
             field: announcedTime
             message: Enter the time the court announced the result
           - code: TEXT_TOO_LONG
-            field: hearings[0].cases[0].defendants[0].offences[0].text
+            field: cases[0].defendants[0].offences[0].text
             message: Result must be 10,000 characters or fewer
 
-    CaseSelectionLockedProblem:
-      summary: Selection changed after the first version
+    ReasonRequiredProblem:
+      summary: Save refused; no reason for use
       value:
         type: about:blank
         title: Unprocessable Content
@@ -2051,9 +1790,22 @@ components:
         detail: The request breaks one or more business rules
         code: RULES_FAILED
         errors:
-          - code: CASE_SELECTION_LOCKED
-            field: hearings[1]
-            message: Cases and defendants cannot be changed after the first submission
+          - code: REASON_REQUIRED
+            field: reasonForUse
+            message: Select a reason for use
+
+    ReasonInvalidProblem:
+      summary: Submit refused; the reason for use has been retired
+      value:
+        type: about:blank
+        title: Unprocessable Content
+        status: 422
+        detail: The request breaks one or more business rules
+        code: RULES_FAILED
+        errors:
+          - code: REASON_INVALID
+            field: reasonForUse
+            message: Select a different reason for use
 
     DraftChangedProblem:
       summary: Someone else saved first
@@ -2106,14 +1858,6 @@ components:
         title: Not Found
         status: 404
         code: VERSION_NOT_FOUND
-
-    SubmissionNotFoundProblem:
-      summary: No such submission
-      value:
-        type: about:blank
-        title: Not Found
-        status: 404
-        code: SUBMISSION_NOT_FOUND
 
     NotAcceptableProblem:
       summary: Vendor media type in Accept

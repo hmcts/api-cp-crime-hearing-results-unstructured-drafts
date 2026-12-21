@@ -21,13 +21,13 @@ Magistrates' legal advisers type free-text results per offence and application f
 ## Functional requirements
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-001 | Return the submission state for one hearing sitting day: state, draft tree, submission, latest version, last send outcome, rules; with an ETag of the draft version | Must |
-| FR-002 | Replace the day's draft whole (conditional on If-Match), checking it against the court list | Must |
+| FR-001 | Return the submission state for one hearing sitting day: submission status, draft tree, submission ID, latest version (with its notification status), rules; with an ETag of the draft version | Must |
+| FR-002 | Replace the day's draft whole (conditional on If-Match), checking it against the hearing | Must |
 | FR-003 | Discard unsaved changes made while updating, returning to the last version sent | Must |
 | FR-004 | Submit the draft as a new numbered version; validate before accepting; return 201 with Location | Must |
 | FR-005 | List the day's versions, newest first | Must |
 | FR-006 | Return one version as sent, with change labels, "n of total", previous/next and the latest version's number and time | Must |
-| FR-007 | Resolve a submission ID (from an email link) to its hearing and sitting day | Must |
+| FR-007 | Withdrawn: links name the hearing and sitting day, so no lookup is needed | — |
 | FR-008 | Return the send status of a hearing for a sitting day: whether a submitted version includes it, and the outcome | Must |
 | FR-009 | Return the hearings on a court list (courthouse, date, optional room) that failed to send or were not emailed | Must |
 | FR-010 | Use one error shape with stable machine-readable codes and, for 422, every failing field together (shape: open question 16) | Must |
@@ -40,11 +40,10 @@ Base path `/unstructured-drafts`. All bodies `application/json`. All new (no bre
 |---|---|---|---|---|
 | GET | `/hearings/{hearingId}/{hearingDay}/submission` | `unstructured-drafts.get-submission` | CPR | FR-001 |
 | PUT | `/hearings/{hearingId}/{hearingDay}/submission/draft` | `unstructured-drafts.save-draft` | CPR | FR-002 |
-| DELETE | `/hearings/{hearingId}/{hearingDay}/submission/draft/changes` | `unstructured-drafts.discard-draft-changes` | CPR | FR-003 |
+| DELETE | `/hearings/{hearingId}/{hearingDay}/submission/draft` | `unstructured-drafts.discard-draft-changes` | CPR | FR-003 |
 | POST | `/hearings/{hearingId}/{hearingDay}/submission/versions` | `unstructured-drafts.submit-version` | CPR | FR-004 |
 | GET | `/hearings/{hearingId}/{hearingDay}/submission/versions` | `unstructured-drafts.get-versions` | CPR | FR-005 |
 | GET | `/hearings/{hearingId}/{hearingDay}/submission/versions/{version}` | `unstructured-drafts.get-version` | CPR | FR-006 |
-| GET | `/submissions/{submissionId}` | `unstructured-drafts.get-submission-by-id` | CPR | FR-007 |
 | GET | `/hearings/{hearingId}/{hearingDay}/send-status` | `unstructured-drafts.get-hearing-send-status` | Any user | FR-008 |
 | GET | `/send-status?courtCentreId=&date=&roomId=` | `unstructured-drafts.get-court-list-send-status` | Any user | FR-009 |
 
@@ -55,20 +54,21 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 ### Field data classification
 | Field(s) | Classification | Notes |
 |---|---|---|
-| hearingId, caseId, defendantId (master), offenceId, applicationId, submissionId, userId | Internal identifier | UUIDs |
+| hearingId, caseId, defendantId (the defendant's ID on the case), subjectDefendantId (master defendant ID), offenceId, applicationId, submissionId, userId | Internal identifier | UUIDs |
 | caseUrn | Case data | OFFICIAL-SENSITIVE |
 | defendant `name` | PII | OFFICIAL-SENSITIVE |
 | offence/application `title`, `wording`, `text`, `previousText` | Case data, may contain PII | Free text; never logged |
 | `updatedBy`, `submittedBy` | Internal identifier | User UUID only. Names are never stored or returned; the UI looks them up if needed |
 | `sentTo` (admin inbox) | Organisational mailbox | The inbox email address (Q9) |
-| state, priority, outcome, changeType, times, versions | Operational | |
+| `reasonForUse`, `reasonForUseText` and their `previous...` fields | Operational | Code and wording from reference data |
+| submissionStatus, notificationStatus (on the state and each version), priority, outcome (send status), changeType, times, versions | Operational | |
 
 ## Non-functional requirements
 | ID | Category | Requirement | Threshold |
 |---|---|---|---|
 | NFR-001 | Performance | Calls that depend on hearing return 503 HEARING_UNAVAILABLE when hearing does not answer in time | Status call timeout about 5 s (LLD 4.5) |
 | NFR-002 | Security | No PII in spec examples or logs; examples use synthetic values | Zero tolerance |
-| NFR-003 | Data sharing | Data classification documented per field | All response models |
+| NFR-003 | Data sharing | Personal-data fields say so in their descriptions; the contract states no protective marking (decided on review) | All response models |
 | NFR-004 | Security | `CJSCPPUID` header on every request (401 UNAUTHENTICATED when missing or not a user ID); access refused with 403 that reveals nothing. No OAuth 2 bearer, no APIM subscription key | All operations |
 | NFR-005 | Concurrency | Optimistic concurrency via ETag / If-Match on draft version | Save, cancel, submit |
 | NFR-006 | Availability | Emergency switch off returns 503 SUBMISSIONS_DISABLED | Save, submit |
@@ -76,7 +76,8 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 
 ## Acceptance criteria
 ### FR-001 — Load submission state
-- AC-001: Given a day with no saved draft, when GET `.../submission`, then 200 with `state` NOT_STARTED and an empty draft (never 404).
+- AC-001: Given a day with no saved draft, when GET `.../submission`, then 200 with `submissionStatus` NOT_STARTED, no `latestVersion` and an empty draft (never 404).
+- AC-001A: Given version 1 failed to send and the user has started an update, when GET `.../submission`, then 200 with `submissionStatus` DRAFT and `latestVersion.notificationStatus` FAILED_TO_SEND.
 - AC-002: Given a saved draft at draftVersion 6, when GET `.../submission`, then 200 with header `ETag: "6"` and `draft.draftVersion` 6.
 - AC-003: Given a user without the permission or hearing access, when GET `.../submission`, then 403 with no hearing details in the body.
 - AC-004: Given hearing does not answer in time, when GET `.../submission`, then 503 with code HEARING_UNAVAILABLE.
@@ -85,31 +86,35 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 - AC-005: Given `If-Match: "6"` matches, when PUT `.../submission/draft` with the whole tree, then 200 with the full state and draftVersion 7.
 - AC-006: Given another user saved after load, when PUT with a stale If-Match, then 409 with code DRAFT_CHANGED and who/when.
 - AC-007: Given the hearing no longer sits on the day, when PUT, then 422 HEARING_DAY_NOT_FOUND.
-- AC-008: Given version 1 exists for the day, when PUT changes the case/defendant selection, then 422 CASE_SELECTION_LOCKED.
+- AC-008: Given version 1 exists for the day, when PUT selects or unselects defendants, then 200: there is no selection lock, and the next version shows who was added or removed.
+- AC-026: Given no reason for use, when PUT, then 422 with code REASON_REQUIRED, field `reasonForUse` (CRA-485).
+- AC-027: Given a saved reason for use that has since been retired in reference data, when PUT sends the same reason, then 200; when PUT sends a different reason that is not valid today, then 422 REASON_INVALID.
 - AC-009: Given a body that is not valid JSON or breaks the schema, when PUT, then 400.
 
 ### FR-003 — Cancel changes
-- AC-010: Given a draft row while UPDATING, when DELETE `.../submission/draft/changes` with matching If-Match, then 200 with the state built from the last version, mode READ_ONLY.
+- AC-010: Given a draft row while UPDATING, when DELETE `.../submission/draft` with matching If-Match, then 200 with the state built from the last version, `submissionStatus` SUBMITTED and `canEdit` false.
 - AC-011: Given a stale If-Match, when DELETE, then 409 DRAFT_CHANGED.
 
 ### FR-004 — Submit version
 - AC-012: Given a valid draft, when POST `.../submission/versions`, then 201 with `Location: .../submission/versions/{n}`.
 - AC-013: Given no priority, when POST, then 422 with code PRIORITY_REQUIRED, field `priority`; all rule failures are returned together.
 - AC-014: Given URGENT with no time, when POST, then 422 ANNOUNCED_TIME_REQUIRED, field `announcedTime`.
+- AC-028: Given no reason for use, when POST, then 422 REASON_REQUIRED; given a reason not valid in reference data today, including one retired since it was saved, then 422 REASON_INVALID.
 - AC-015: Given the latest version is within its 5-minute send window, when POST, then 409 SEND_IN_PROGRESS.
 - AC-016: Given nothing changed since the last version admin received, when POST, then 422 NOTHING_TO_SUBMIT.
-- AC-017: Given the courthouse has no admin inbox, when POST, then 201 with emailStatus NOT_EMAILED_NO_INBOX, no error.
+- AC-017: Given the courthouse has no admin inbox, when POST, then 201 with notificationStatus NOT_EMAILED_NO_INBOX, no error.
 
 ### FR-005 / FR-006 — History
 - AC-018: Given versions 1–3, when GET `.../submission/versions`, then 200 with versions 3, 2, 1 in that order.
-- AC-019: Given version 2 of 3, when GET `.../submission/versions/2`, then 200 with the stored tree, `totalVersions` 3, previous 1, next 3 and `latestVersion` 3 with its time.
+- AC-019: Given version 2 of 3, when GET `.../submission/versions/2`, then 200 with the stored tree, `totalVersions` 3 and `latestSubmittedAt`.
+- AC-029: Given the reason for use changed from version 1 to version 2, when GET `.../submission/versions/2`, then 200 with `reasonForUse`, `reasonForUseText` and the earlier code and wording in `previous`; the list returns the reason of each version.
 - AC-020: Given version 9 does not exist, when GET `.../submission/versions/9`, then 404.
 
-### FR-007 — Resolve submission
-- AC-021: Given a known submission ID, when GET `/submissions/{submissionId}`, then 200 with hearingId and hearingDay; unknown → 404.
+### FR-007 — Resolve submission (withdrawn)
+- Withdrawn: the email and Copy link carry the hearing ID and sitting day (`…/send-to-admin/{hearingDay}/versions/{n}`), so the UI selects the day directly. `GET /submissions/{submissionId}` and SUBMISSION_NOT_FOUND are removed.
 
 ### FR-008 — Hearing send status
-- AC-022: Given version 2 for the day lists the hearing and was sent, when GET `.../send-status`, then 200 with `status` SENT, `latestVersion` 2 and `lastReceivedVersion` 2; given no submitted version lists it, then `status` NOT_SUBMITTED with no version fields.
+- AC-022: Given version 2 for the day lists the hearing and was sent, when GET `.../send-status`, then 200 with `notificationStatus` SENT, `latestVersion` 2 and `lastReceivedVersion` 2; given nothing submitted for the day, then no `notificationStatus` and no version fields.
 
 ### FR-009 — Court-list send status for My hearing list
 - AC-023: Given a court list with one failed submission, when GET `/send-status?courtCentreId=&date=`, then 200 listing that hearing with outcome FAILED_TO_SEND and failedAt.
@@ -122,7 +127,7 @@ Pagination: the versions list is bounded by submissions for one sitting day (exp
 - Contract-first: `service-cp-*` work must not start until this artefact is published.
 - No internal HMCTS domains in the spec (CI rejects cjscp.org.uk, service.gov.uk, justice.gov.uk, hmcts.net, ejudiciary.net).
 - Plain `application/json`; no vendor media-type versioning header and no OAuth 2 bearer (team decision). Versioning is SemVer on the published artefact only.
-- Business-rule failures are 422 and must not be enforced in the schema (no `required` priority, no `maxLength` on text), otherwise they would surface as 400 (LLD 3.5).
+- Business-rule failures are 422 and must not be enforced in the schema (no `required` priority or reason for use, no `maxLength` on text), otherwise they would surface as 400 (LLD 3.5).
 - Internal only: not registered in the AMP catalogue, not exposed through APIM.
 
 ## Out of scope
@@ -152,7 +157,7 @@ Approved 2026-12-09 (stage 1 gate), with the proposals below accepted.
 5. Submit body carries `draftVersion` (LLD 3.6) as well as If-Match. Proposed: If-Match is authoritative; drop `draftVersion` from the body.
 6. Pagination on versions list and court-list send status: proposed none (bounded collections).
 7. Body for the submit response: LLD gives only Location. Proposed `{ submissionId, version, emailStatus }`: the inbox is looked up before the response (LLD 4.3 step 6), so the user learns of NOT_EMAILED_NO_INBOX at once. On review, `copyLink` was removed from all payloads: the UI builds the link from the hearing ID and submission ID.
-10. Change labels: `changeType` (ADDED, AMENDED, REMOVED, UNCHANGED) is only about the free-text entry on an offence or application. "Added case" (a case brought in from another hearing) is a different thing; proposed: shown from `hearings[].origin` = ADDED, so no new field.
+10. Change labels: `changeType` (ADDED, AMENDED, REMOVED, UNCHANGED) is only about the free-text entry on an offence or application. Cases from other hearings are out of scope, so there is no "Added case" label.
 11. Unnamed codes. (a) Missing number/title on submit is a UI defect, so 400 via the submit schema (offence number and title, application title required; wording optional); no ITEM_DETAILS_REQUIRED. (b) Structure rules as schema (400), no DEFENDANT_REQUIRED: hearings[] min 1; each hearing has at least one case or application; each case has at least one selected defendant; a selected defendant has at least one offence; application offences may be empty. Only minItems is enforced by generated code; `contains`, `anyOf` and `if/then` rules must be checked by the service. Offences are not selectable: every offence of a selected defendant is included, empty text means nothing entered. To check on SIT: application-only hearings, applications with no cloned offences, offences with empty wording.
 12. Court-list send status (`/send-status`): proposed only hearings whose latest version for the day is FAILED_TO_SEND or NOT_EMAILED_NO_INBOX, each with its `outcome`; no pagination (one courthouse, one date). PO to word a "not emailed: no admin inbox" flag (CRA-424 AC5 covers only failed).
 13. Hearing send status (`.../send-status`, renamed from the CPR flag on review): proposed `{ status, latestVersion, lastReceivedVersion }` where `status` is the outcome of the latest version for the day that includes the hearing, or NOT_SUBMITTED; `lastReceivedVersion` is the latest SENT or NOT_EMAILED_NO_INBOX version. PO to word the flag per status.
